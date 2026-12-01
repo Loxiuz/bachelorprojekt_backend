@@ -24,6 +24,14 @@ INSERT INTO devices (id, door_id, name, device_type, credential_hash) VALUES
     (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a223'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a223'), 'Reception sensor', 'DIGITAL_DOOR', 'bc63e59ea5a08d8ff41cca4b431a32a019a091c75d3a86781cd9444130f9eb43'),
     (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a224'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a224'), 'Back entrance sensor', 'DIGITAL_DOOR', '42363e02d0cc15217d919dbcc5321126daa67462df14f5695707619ddfb96419');
 
+INSERT INTO device_events(id, device_id, event_type, occurred_at) VALUES
+    (uuid_in('f06c72ee-56f1-4b6a-9a7a-18b58e36a111'), uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a111'), 'DOOR_OPENED', now()),
+    (uuid_in('f06c72ee-56f1-4b6a-9a7a-18b58e36a222'), uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a222'), 'DOOR_OPENED', now());
+
+INSERT INTO alarms(id, device_id, type, device_event_id, created_at, acknowledged) VALUES
+    (uuid_in('e06c72ee-56f1-4b6a-9a7a-18b58e36a111'), uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a111'), 'HIGH_ACTIVITY', uuid_in('f06c72ee-56f1-4b6a-9a7a-18b58e36a111'), now(), false),
+    (uuid_in('e06c72ee-56f1-4b6a-9a7a-18b58e36a222'), uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a222'), 'LOW_BATTERY', uuid_in('f06c72ee-56f1-4b6a-9a7a-18b58e36a222'), now(), false);
+
 INSERT INTO users (id,username, password, role_id, tenant_id) VALUES
     (uuid_in('cf42006d-eb56-42d8-a959-c171af9be80e'),'admin','$2a$12$UjaMRw0tknm8BeXbD8MVp.g42jcWFKYy3L0dQdds3BIf4zlnR2Dvm', 1, uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca')),
     (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d62'),'malte', '$2a$12$VxaQgWyJdReC.tJvFQC79OQM710shzYgjKNQ0iS16J3qMMKf6n8F.', 2, uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'));

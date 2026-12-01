@@ -92,7 +92,7 @@ public class SpringSecurityConfig {
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         // Open CORS for development/exam setup.
-        config.setAllowedOrigins(List.of("https://localhost"));
+        config.setAllowedOrigins(List.of("http://localhost:8080", "http://localhost:5173"));
         config.setAllowedMethods(List.of("GET", "POST", "OPTIONS", "PATCH",  "DELETE", "PUT"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
