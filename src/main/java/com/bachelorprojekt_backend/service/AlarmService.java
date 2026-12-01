@@ -46,7 +46,7 @@ public class AlarmService {
         return alarmRepository.findAll().stream().map(this::toResponse).toList();
     }
 
-    private AlarmResponse toResponse(Alarm alarm) {
+    public AlarmResponse toResponse(Alarm alarm) {
         return new AlarmResponse(
                 alarm.getId(),
                 alarm.getDevice().getId(),

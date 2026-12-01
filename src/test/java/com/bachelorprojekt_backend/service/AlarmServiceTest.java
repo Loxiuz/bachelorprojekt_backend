@@ -5,8 +5,11 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.bachelorprojekt_backend.alarm.HighActivityAlarm;
+import com.bachelorprojekt_backend.dto.AlarmResponse;
 import com.bachelorprojekt_backend.exception_handler.NotFoundException;
 import com.bachelorprojekt_backend.model.Alarm;
+import com.bachelorprojekt_backend.model.Device;
+import com.bachelorprojekt_backend.model.DeviceEvent;
 import com.bachelorprojekt_backend.repository.AlarmRepository;
 import com.bachelorprojekt_backend.types.RuleType;
 import com.bachelorprojekt_backend.types.Severity;
@@ -45,6 +48,22 @@ class AlarmServiceTest {
     @Mock AlarmRepository alarmRepository;
     @InjectMocks AlarmService alarmService;
 
+    private Alarm createAlarm(){
+        Device device = new Device();
+        device.setId(UUID.randomUUID());
+        DeviceEvent event = new DeviceEvent();
+        event.setId(UUID.randomUUID());
+        Alarm alarm = new Alarm();
+        alarm.setId(UUID.randomUUID());
+        alarm.setDeviceEvent(event);
+        alarm.setDevice(device);
+        alarm.setAcknowledged(false);
+        alarm.setCreatedAt(Instant.now());
+        alarm.setType(RuleType.HIGH_ACTIVITY);
+        alarm.setSeverity(Severity.HIGH);
+        return alarm;
+    }
+
     @Test
     void logsOnlyAfterCommitNotRollback() {
         Logger logger = (Logger) LoggerFactory.getLogger(AlarmService.class);
@@ -80,14 +99,33 @@ class AlarmServiceTest {
     }
 
     @Test
-    void acknowledgeIsSetForAlarm() {
-        UUID alarmId = UUID.randomUUID();
-        Alarm alarm = new Alarm();
-        alarm.setId(alarmId);
-        alarm.setAcknowledged(false);
-        when(alarmRepository.findById(alarmId)).thenReturn(Optional.of(alarm));
+    void testToResponse() {
+        Alarm alarm = createAlarm();
 
-        alarmService.acknowledgeAlarm(alarmId);
+        AlarmResponse response = alarmService.toResponse(alarm);
+
+        assertEquals(response.id(), alarm.getId());
+        assertEquals(response.deviceEventId(), alarm.getDeviceEvent().getId());
+    }
+
+    @Test
+    void testToResponseWithNoDeviceEvent(){
+        Alarm alarm = createAlarm();
+        alarm.setDeviceEvent(null);
+
+        AlarmResponse response = alarmService.toResponse(alarm);
+
+        assertEquals(alarm.getId(), response.id());
+        assertEquals(null, response.deviceEventId());
+    }
+
+    @Test
+    void acknowledgeIsSetForAlarm() {
+        Alarm alarm = createAlarm();
+
+        when(alarmRepository.findById(alarm.getId())).thenReturn(Optional.of(alarm));
+
+        alarmService.acknowledgeAlarm(alarm.getId());
 
         assertTrue(alarm.isAcknowledged());
         verify(alarmRepository).save(alarm);
