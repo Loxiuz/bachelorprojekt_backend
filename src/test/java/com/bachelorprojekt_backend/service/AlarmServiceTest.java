@@ -5,12 +5,19 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.bachelorprojekt_backend.alarm.HighActivityAlarm;
+import com.bachelorprojekt_backend.exception_handler.NotFoundException;
+import com.bachelorprojekt_backend.model.Alarm;
 import com.bachelorprojekt_backend.repository.AlarmRepository;
 import com.bachelorprojekt_backend.types.RuleType;
 import com.bachelorprojekt_backend.types.Severity;
 import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,12 +29,22 @@ import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 
+@ExtendWith(MockitoExtension.class)
 class AlarmServiceTest {
+    @Mock ApplicationEventPublisher events;
+    @Mock AlarmRepository alarmRepository;
+    @InjectMocks AlarmService alarmService;
+
     @Test
     void logsOnlyAfterCommitNotRollback() {
         Logger logger = (Logger) LoggerFactory.getLogger(AlarmService.class);
@@ -62,11 +79,37 @@ class AlarmServiceTest {
         }
     }
 
+    @Test
+    void acknowledgeIsSetForAlarm() {
+        UUID alarmId = UUID.randomUUID();
+        Alarm alarm = new Alarm();
+        alarm.setId(alarmId);
+        alarm.setAcknowledged(false);
+        when(alarmRepository.findById(alarmId)).thenReturn(Optional.of(alarm));
+
+        alarmService.acknowledgeAlarm(alarmId);
+
+        assertTrue(alarm.isAcknowledged());
+        verify(alarmRepository).save(alarm);
+    }
+
+    @Test
+    void acknowledgeMissingAlarmThrowsNotFound() {
+        UUID alarmId = UUID.randomUUID();
+        when(alarmRepository.findById(alarmId)).thenReturn(Optional.empty());
+
+        NotFoundException exception = assertThrows(NotFoundException.class,
+                () -> alarmService.acknowledgeAlarm(alarmId));
+
+        assertEquals("Alarm not found with id: " + alarmId, exception.getMessage());
+        verify(alarmRepository, never()).save(any());
+    }
+
     @Configuration
     @EnableTransactionManagement
     static class TestConfig {
         @Bean
-        AlarmService alarmService(org.springframework.context.ApplicationEventPublisher events,
+        AlarmService alarmService(ApplicationEventPublisher events,
                                   AlarmRepository alarmRepository) {
             return new AlarmService(events, alarmRepository);
         }
