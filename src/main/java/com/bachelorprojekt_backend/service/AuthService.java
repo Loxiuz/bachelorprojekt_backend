@@ -48,7 +48,7 @@ public class AuthService {
         String jwt = jwtTokenProvider.generateToken(authentication);
 
         userRepository.findByUsername(jwtTokenProvider.getUsername(jwt))
-                .orElseThrow(() -> new BadCredentialsException(""));
+                .orElseThrow(() -> new BadCredentialsException(null));
 
         return jwt;
     }
@@ -66,7 +66,7 @@ public class AuthService {
         }
         String username = auth.getName();
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new BadCredentialsException(""));
+                .orElseThrow(() -> new BadCredentialsException(null));
 
         Set<Permission> permissions = roleRepository.findPermissionsByRoleId(user.getRole().getId());
         if(permissions.isEmpty()) {
