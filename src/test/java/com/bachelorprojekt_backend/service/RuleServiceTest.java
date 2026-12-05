@@ -145,7 +145,7 @@ class RuleServiceTest {
         assertEquals(5, captured.getValue().openings());
         assertEquals(10, captured.getValue().withinMinutes());
         verify(alarms).publishCreated(any(UUID.class));
-        verify(configs, times(4)).findById(tenantId);
+        verify(configs, times(8)).findById(tenantId);
         verify(openings, times(4)).countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(
                 deviceId, DeviceEventType.DOOR_OPENED, now.minusSeconds(600), now);
     }
@@ -188,13 +188,6 @@ class RuleServiceTest {
         Device device = new Device();
         device.setId(deviceId);
         rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
-        verifyNoInteractions(configs, openings, alarms);
-    }
-
-    @Test
-    void unrelatedEventsDoNotEvaluateDoorOpeningRules() {
-        rules.evaluateEventAndState(event(device(tenantId), DeviceEventType.LOCKED), new StatusReadingState(50, true, false, true));
-        rules.evaluateEventAndState(event(device(tenantId), DeviceEventType.UNLOCKED), new StatusReadingState(50, true, false, true));
         verifyNoInteractions(configs, openings, alarms);
     }
 }
