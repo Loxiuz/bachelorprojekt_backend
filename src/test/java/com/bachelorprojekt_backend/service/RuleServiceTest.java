@@ -1,6 +1,7 @@
 package com.bachelorprojekt_backend.service;
 
 import com.bachelorprojekt_backend.alarm.HighActivityAlarm;
+import com.bachelorprojekt_backend.alarm.LowBatteryAlarm;
 import com.bachelorprojekt_backend.model.*;
 import com.bachelorprojekt_backend.repository.DeviceEventRepository;
 import com.bachelorprojekt_backend.repository.TenantAlarmRuleConfigRepository;
@@ -189,5 +190,27 @@ class RuleServiceTest {
         device.setId(deviceId);
         rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
         verifyNoInteractions(configs, openings, alarms);
+    }
+
+    @Test
+    void evaluateLowBatteryRule() {
+        config(tenantId, """
+                {"rules":[
+                  {"ruleName":"Low battery","ruleType":"LOW_BATTERY","deviceType":"DIGITAL_DOOR",
+                   "ruleCondition":{"minimumLevel":20}}
+                ]}
+                """);
+        Device device = device(tenantId);
+        when(alarms.saveAlarm(any(), any())).thenAnswer(invocation -> {
+            var alarm = new Alarm();
+            alarm.setId(UUID.randomUUID());
+            return alarm;
+        });
+
+        rules.evaluateEventAndState(event(device, DeviceEventType.LOCKED), new StatusReadingState(25, true, false, true));
+        verifyNoInteractions(alarms);
+
+        rules.evaluateEventAndState(event(device, DeviceEventType.LOCKED), new StatusReadingState(20, true, false, true));
+        verify(alarms).send(any(LowBatteryAlarm.class));
     }
 }
