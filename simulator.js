@@ -5,7 +5,7 @@ const backendUrl = "http://localhost:8080";
 
 const deviceTypes = {
     digitalDoor: {
-        createState: () => ({ batteryLevel: 100, locked: true, doorOpen: false, isOnline: true, readAt: new Date().toISOString() }),
+        createState: () => ({ batteryLevel: 30, locked: true, doorOpen: false, isOnline: true, readAt: new Date().toISOString() }),
         update: (state) => {
             const batteryLevel = Math.max(0, state.batteryLevel - 1);
             const doorOpen = Math.random() < 0.5 ? !state.doorOpen : state.doorOpen;
@@ -30,11 +30,11 @@ const deviceTypes = {
 
 const deviceConfigs = [
     { id: "d06c72ee-56f1-4b6a-9a7a-18b58e36a111", type: "digitalDoor", intervalMs: 2000, token: process.env.SIMULATOR_TOKEN_A },
-    { id: "d06c72ee-56f1-4b6a-9a7a-18b58e36a222", type: "digitalDoor", intervalMs: 5000, token: process.env.SIMULATOR_TOKEN_B },
-    { id: "d06c72ee-56f1-4b6a-9a7a-18b58e36a113", type: "digitalDoor", intervalMs: 5000, token: process.env.SIMULATOR_TOKEN_C },
-    { id: "d06c72ee-56f1-4b6a-9a7a-18b58e36a114", type: "digitalDoor", intervalMs: 5000, token: process.env.SIMULATOR_TOKEN_D },
-    { id: "d06c72ee-56f1-4b6a-9a7a-18b58e36a223", type: "digitalDoor", intervalMs: 5000, token: process.env.SIMULATOR_TOKEN_E },
-    { id: "d06c72ee-56f1-4b6a-9a7a-18b58e36a224", type: "digitalDoor", intervalMs: 5000, token: process.env.SIMULATOR_TOKEN_F },
+    { id: "d06c72ee-56f1-4b6a-9a7a-18b58e36a222", type: "digitalDoor", intervalMs: 2000, token: process.env.SIMULATOR_TOKEN_B },
+    { id: "d06c72ee-56f1-4b6a-9a7a-18b58e36a113", type: "digitalDoor", intervalMs: 2000, token: process.env.SIMULATOR_TOKEN_C },
+    { id: "d06c72ee-56f1-4b6a-9a7a-18b58e36a114", type: "digitalDoor", intervalMs: 2000, token: process.env.SIMULATOR_TOKEN_D },
+    { id: "d06c72ee-56f1-4b6a-9a7a-18b58e36a223", type: "digitalDoor", intervalMs: 2000, token: process.env.SIMULATOR_TOKEN_E },
+    { id: "d06c72ee-56f1-4b6a-9a7a-18b58e36a224", type: "digitalDoor", intervalMs: 2000, token: process.env.SIMULATOR_TOKEN_F },
 
 ].filter((config) => {
     if (config.token && !/^[A-Za-z0-9_-]{43}$/.test(config.token)) {

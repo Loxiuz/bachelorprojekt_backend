@@ -57,7 +57,7 @@ public class DeviceStatusService {
                 event.setEventType(DeviceEventType.DOOR_OPENED);
                 event.setOccurredAt(deviceStatusDTO.readAt());
                 deviceEventRepository.save(event);
-                ruleService.evaluateEvent(event);
+                ruleService.evaluateEventAndState(event, currentStatusReading.getState());
             }
             statusReadingRepository.save(fromCurrentStatusReading(currentStatusReading));
         } else {

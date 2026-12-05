@@ -5,7 +5,27 @@ INSERT INTO tenants(id, tenant_name) VALUES (uuid_in('24917aa9-db47-45aa-ba24-44
                                             (uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'), 'Test Tenant 2');
 
 INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
-    (uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'), '{"rules":[{"ruleName":"Høj aktivitet","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR","ruleCondition":{"openings":3,"withinMinutes":5}}]}', '{}'),
+    (uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'), '{
+      "rules": [
+        {
+          "name": "Høj aktivitet",
+          "ruleType": "HIGH_ACTIVITY",
+          "deviceType": "DIGITAL_DOOR",
+          "ruleCondition": {
+            "openings": 3,
+            "withinMinutes": 5
+          }
+        },
+        {
+          "name": "Lavt batteri",
+          "ruleType": "LOW_BATTERY",
+          "deviceType": "DIGITAL_DOOR",
+          "ruleCondition": {
+            "minimumLevel": 15
+          }
+        }
+      ]
+    }', '{}'),
     (uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'), '{"rules":[]}', '{}');
 
 INSERT INTO doors (id, tenant_id, name, location) VALUES
