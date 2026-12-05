@@ -3,7 +3,6 @@ package com.bachelorprojekt_backend.service;
 import com.bachelorprojekt_backend.dto.DeviceEventListItemResponse;
 import com.bachelorprojekt_backend.model.Device;
 import com.bachelorprojekt_backend.model.DeviceEvent;
-import com.bachelorprojekt_backend.model.Door;
 import com.bachelorprojekt_backend.repository.DeviceEventRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -14,9 +13,12 @@ import java.util.List;
 @Service
 public class DeviceEventService {
     private final DeviceEventRepository deviceEventRepository;
+    private final DoorAddressFormatter doorAddressFormatter;
 
-    public DeviceEventService(DeviceEventRepository deviceEventRepository) {
+    public DeviceEventService(DeviceEventRepository deviceEventRepository,
+                              DoorAddressFormatter doorAddressFormatter) {
         this.deviceEventRepository = deviceEventRepository;
+        this.doorAddressFormatter = doorAddressFormatter;
     }
 
     public List<DeviceEventListItemResponse> getEvents() {
@@ -32,35 +34,9 @@ public class DeviceEventService {
 
         return new DeviceEventListItemResponse(
                 event.getId(),
-                formatWhere(device.getDoor()),
+                doorAddressFormatter.format(device.getDoor()),
                 event.getOccurredAt(),
                 event.getEventType().name()
         );
-    }
-
-    private String formatWhere(Door door) {
-        String name = trimToNull(door.getName());
-        String location = trimToNull(door.getLocation());
-
-        if (name != null && location != null) {
-            return name + " (" + location + ")";
-        }
-        if (name != null) {
-            return name;
-        }
-        if (location != null) {
-            return location;
-        }
-
-        log.warn("Door {} has neither name nor location", door.getId());
-        throw new IllegalStateException("Door " + door.getId() + " has neither name nor location");
-    }
-
-    private String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 }

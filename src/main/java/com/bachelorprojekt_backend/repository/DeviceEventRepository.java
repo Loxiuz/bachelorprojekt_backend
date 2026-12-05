@@ -13,4 +13,5 @@ public interface DeviceEventRepository extends JpaRepository<DeviceEvent, UUID> 
             UUID deviceId, DeviceEventType eventType, Instant startExclusive, Instant endInclusive);
 
     List<DeviceEvent> findAllByOrderByOccurredAtDesc();
+    List<DeviceEvent> findAllByEventTypeOrderByOccurredAtDesc(DeviceEventType eventType);
 }

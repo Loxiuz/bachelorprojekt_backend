@@ -20,7 +20,7 @@ import static org.mockito.Mockito.when;
 
 class DeviceEventServiceTest {
     private final DeviceEventRepository repository = mock(DeviceEventRepository.class);
-    private final DeviceEventService service = new DeviceEventService(repository);
+    private final DeviceEventService service = new DeviceEventService(repository, new DoorAddressFormatter());
 
     @Test
     void mapsWhereWhenAndScenarioFromDeviceEvent() {
