@@ -27,7 +27,7 @@ public class AlarmService {
         this.alarmRepository = alarmRepository;
     }
 
-    public void send(HighActivityAlarm alarm) {
+    public <T> void send(T alarm) {
         events.publishEvent(alarm);
     }
 

@@ -1,10 +1,7 @@
 package com.bachelorprojekt_backend.service;
 
 import com.bachelorprojekt_backend.dto.DeviceStatusDTO;
-import com.bachelorprojekt_backend.model.CurrentStatusReading;
-import com.bachelorprojekt_backend.model.Device;
-import com.bachelorprojekt_backend.model.DeviceEvent;
-import com.bachelorprojekt_backend.model.StatusReading;
+import com.bachelorprojekt_backend.model.*;
 import com.bachelorprojekt_backend.repository.CurrentStatusReadingRepository;
 import com.bachelorprojekt_backend.repository.DeviceRepository;
 import com.bachelorprojekt_backend.repository.DeviceEventRepository;
@@ -130,7 +127,9 @@ class DeviceStatusServiceTest {
         assertSame(device, event.getValue().getDevice());
         assertEquals(DeviceEventType.DOOR_OPENED, event.getValue().getEventType());
         assertEquals(readAt.plusSeconds(1), event.getValue().getOccurredAt());
-        verify(rules).evaluateEvent(event.getValue());
+        var evaluatedState = org.mockito.ArgumentCaptor.forClass(StatusReadingState.class);
+        verify(rules).evaluateEventAndState(eq(event.getValue()), evaluatedState.capture());
+        assertNotNull(evaluatedState.getValue());
     }
 
     @Test

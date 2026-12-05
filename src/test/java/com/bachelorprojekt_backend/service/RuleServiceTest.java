@@ -1,15 +1,12 @@
 package com.bachelorprojekt_backend.service;
 
 import com.bachelorprojekt_backend.alarm.HighActivityAlarm;
-import com.bachelorprojekt_backend.model.Alarm;
-import com.bachelorprojekt_backend.model.Device;
-import com.bachelorprojekt_backend.model.DeviceEvent;
-import com.bachelorprojekt_backend.model.Door;
-import com.bachelorprojekt_backend.model.TenantAlarmRuleConfig;
-import com.bachelorprojekt_backend.model.Tenant;
+import com.bachelorprojekt_backend.alarm.LowBatteryAlarm;
+import com.bachelorprojekt_backend.model.*;
 import com.bachelorprojekt_backend.repository.DeviceEventRepository;
 import com.bachelorprojekt_backend.repository.TenantAlarmRuleConfigRepository;
 import com.bachelorprojekt_backend.rule.HighActivityRule;
+import com.bachelorprojekt_backend.rule.LowBatteryRule;
 import com.bachelorprojekt_backend.types.RuleType;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.DeviceEventType;
@@ -86,18 +83,37 @@ class RuleServiceTest {
                 """);
 
         assertEquals(List.of(new HighActivityRule("Valid", 5, 10)),
-                rules.getHighActivityRulesFromConfig(tenantId, DeviceType.DIGITAL_DOOR));
+                rules.getHighActivityRulesConfig(tenantId, DeviceType.DIGITAL_DOOR));
+    }
+
+    @Test
+    void lowBatteryConfigUsesSameGenericFilteringAndValidationFlow() {
+        config(tenantId, """
+                {"rules":[
+                  {"ruleName":"Wrong type","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
+                   "ruleCondition":{"openings":5,"withinMinutes":10}},
+                  {"ruleName":"Wrong device","ruleType":"LOW_BATTERY","deviceType":"OTHER",
+                   "ruleCondition":{"minimumLevel":20}},
+                  {"ruleName":"Invalid threshold","ruleType":"LOW_BATTERY","deviceType":"DIGITAL_DOOR",
+                   "ruleCondition":{"minimumLevel":0}},
+                  {"ruleName":"Valid low battery","ruleType":"LOW_BATTERY","deviceType":"DIGITAL_DOOR",
+                   "ruleCondition":{"minimumLevel":15}}
+                ]}
+                """);
+
+        assertEquals(List.of(new LowBatteryRule("Valid low battery", 15)),
+                rules.getLowBatteryRulesConfig(tenantId, DeviceType.DIGITAL_DOOR));
     }
 
     @Test
     void invalidOrMissingConfigurationDoesNotTriggerAlarm() {
         Device device = device(tenantId);
         when(configs.findById(tenantId)).thenReturn(Optional.empty());
-        rules.evaluateEvent(event(device, DeviceEventType.DOOR_OPENED));
+        rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
         config(tenantId, "{invalid");
-        rules.evaluateEvent(event(device, DeviceEventType.DOOR_OPENED));
+        rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
         config(tenantId, "{\"rules\":{}}");
-        rules.evaluateEvent(event(device, DeviceEventType.DOOR_OPENED));
+        rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
         verifyNoInteractions(openings, alarms);
     }
 
@@ -113,10 +129,10 @@ class RuleServiceTest {
             return alarm;
         });
 
-        rules.evaluateEvent(event(device, DeviceEventType.DOOR_OPENED));
-        rules.evaluateEvent(event(device, DeviceEventType.DOOR_OPENED));
-        rules.evaluateEvent(event(device, DeviceEventType.DOOR_OPENED));
-        rules.evaluateEvent(event(device, DeviceEventType.DOOR_OPENED));
+        rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
+        rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
+        rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
+        rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
 
         var captured = org.mockito.ArgumentCaptor.forClass(HighActivityAlarm.class);
         verify(alarms).send(captured.capture());
@@ -130,7 +146,7 @@ class RuleServiceTest {
         assertEquals(5, captured.getValue().openings());
         assertEquals(10, captured.getValue().withinMinutes());
         verify(alarms).publishCreated(any(UUID.class));
-        verify(configs, times(4)).findById(tenantId);
+        verify(configs, times(8)).findById(tenantId);
         verify(openings, times(4)).countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(
                 deviceId, DeviceEventType.DOOR_OPENED, now.minusSeconds(600), now);
     }
@@ -159,7 +175,7 @@ class RuleServiceTest {
             return alarm;
         });
 
-        rules.evaluateEvent(event(device(otherTenant), DeviceEventType.DOOR_OPENED));
+        rules.evaluateEventAndState(event(device(otherTenant), DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
         var captured = org.mockito.ArgumentCaptor.forClass(HighActivityAlarm.class);
         verify(alarms, times(2)).send(captured.capture());
         assertEquals(List.of("Two", "Three"), captured.getAllValues().stream().map(HighActivityAlarm::ruleName).toList());
@@ -172,14 +188,29 @@ class RuleServiceTest {
     void missingTenantIsLoggedWithoutAlarm() {
         Device device = new Device();
         device.setId(deviceId);
-        rules.evaluateEvent(event(device, DeviceEventType.DOOR_OPENED));
+        rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
         verifyNoInteractions(configs, openings, alarms);
     }
 
     @Test
-    void unrelatedEventsDoNotEvaluateDoorOpeningRules() {
-        rules.evaluateEvent(event(device(tenantId), DeviceEventType.LOCKED));
-        rules.evaluateEvent(event(device(tenantId), DeviceEventType.UNLOCKED));
-        verifyNoInteractions(configs, openings, alarms);
+    void evaluateLowBatteryRule() {
+        config(tenantId, """
+                {"rules":[
+                  {"ruleName":"Low battery","ruleType":"LOW_BATTERY","deviceType":"DIGITAL_DOOR",
+                   "ruleCondition":{"minimumLevel":20}}
+                ]}
+                """);
+        Device device = device(tenantId);
+        when(alarms.saveAlarm(any(), any())).thenAnswer(invocation -> {
+            var alarm = new Alarm();
+            alarm.setId(UUID.randomUUID());
+            return alarm;
+        });
+
+        rules.evaluateEventAndState(event(device, DeviceEventType.LOCKED), new StatusReadingState(25, true, false, true));
+        verifyNoInteractions(alarms);
+
+        rules.evaluateEventAndState(event(device, DeviceEventType.LOCKED), new StatusReadingState(20, true, false, true));
+        verify(alarms).send(any(LowBatteryAlarm.class));
     }
 }
