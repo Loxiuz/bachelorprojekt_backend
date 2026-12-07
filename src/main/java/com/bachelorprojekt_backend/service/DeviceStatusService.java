@@ -80,4 +80,6 @@ public class DeviceStatusService {
         statusReading.setState(currentStatusReading.getState());
         return statusReading;
     }
+
+
 }

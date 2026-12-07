@@ -16,14 +16,14 @@ import java.util.List;
 import java.util.Locale;
 
 @Service
-public class ActivityFeedService {
+public class ActivityService {
     private final AlarmRepository alarmRepository;
     private final DeviceEventRepository deviceEventRepository;
     private final DoorAddressFormatter doorAddressFormatter;
 
-    public ActivityFeedService(AlarmRepository alarmRepository,
-                               DeviceEventRepository deviceEventRepository,
-                               DoorAddressFormatter doorAddressFormatter) {
+    public ActivityService(AlarmRepository alarmRepository,
+                           DeviceEventRepository deviceEventRepository,
+                           DoorAddressFormatter doorAddressFormatter) {
         this.alarmRepository = alarmRepository;
         this.deviceEventRepository = deviceEventRepository;
         this.doorAddressFormatter = doorAddressFormatter;
@@ -36,7 +36,7 @@ public class ActivityFeedService {
         List<ActivityListItemResponse> items = switch (activityTab) {
             case ALL -> allItems();
             case EVENTS -> eventItems();
-            case MONITORING -> alarmItems();
+            case ALARMS -> alarmItems();
             case OPENINGS -> openingItems();
         };
 

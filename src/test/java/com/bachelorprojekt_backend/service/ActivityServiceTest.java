@@ -23,11 +23,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class ActivityFeedServiceTest {
+class ActivityServiceTest {
     private final AlarmRepository alarmRepository = mock(AlarmRepository.class);
     private final DeviceEventRepository eventRepository = mock(DeviceEventRepository.class);
-    private final ActivityFeedService service =
-            new ActivityFeedService(alarmRepository, eventRepository, new DoorAddressFormatter());
+    private final ActivityService service =
+            new ActivityService(alarmRepository, eventRepository, new DoorAddressFormatter());
 
     @Test
     void allTabReturnsMergedActivitiesSortedByTime() {

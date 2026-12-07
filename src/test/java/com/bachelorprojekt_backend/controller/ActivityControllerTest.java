@@ -1,7 +1,7 @@
 package com.bachelorprojekt_backend.controller;
 
 import com.bachelorprojekt_backend.dto.ActivityListItemResponse;
-import com.bachelorprojekt_backend.service.ActivityFeedService;
+import com.bachelorprojekt_backend.service.ActivityService;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class ActivityControllerTest {
-    private final ActivityFeedService service = mock(ActivityFeedService.class);
+    private final ActivityService service = mock(ActivityService.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new ActivityController(service)).build();
 
     @Test

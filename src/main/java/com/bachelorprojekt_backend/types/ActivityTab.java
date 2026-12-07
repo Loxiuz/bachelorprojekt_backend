@@ -8,7 +8,7 @@ import java.util.Locale;
 public enum ActivityTab {
     ALL,
     EVENTS,
-    MONITORING,
+    ALARMS,
     OPENINGS;
 
     public static ActivityTab from(String value) {
@@ -20,7 +20,7 @@ public enum ActivityTab {
         return switch (normalized) {
             case "all", "alle" -> ALL;
             case "events", "hændelser", "haendelser" -> EVENTS;
-            case "monitoring", "overvågning", "overvaagning" -> MONITORING;
+            case "alarm", "alarms", "overvågning", "overvaagning" -> ALARMS;
             case "openings", "åbninger", "aabninger" -> OPENINGS;
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Unsupported tab filter: " + value);
