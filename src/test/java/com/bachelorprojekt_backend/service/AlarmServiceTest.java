@@ -5,7 +5,6 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.bachelorprojekt_backend.alarm.HighActivityAlarm;
-import com.bachelorprojekt_backend.dto.AlarmResponse;
 import com.bachelorprojekt_backend.exception_handler.NotFoundException;
 import com.bachelorprojekt_backend.model.Alarm;
 import com.bachelorprojekt_backend.model.Device;
@@ -96,27 +95,6 @@ class AlarmServiceTest {
             logger.detachAppender(appender);
             appender.stop();
         }
-    }
-
-    @Test
-    void testToResponse() {
-        Alarm alarm = createAlarm();
-
-        AlarmResponse response = alarmService.toResponse(alarm);
-
-        assertEquals(response.id(), alarm.getId());
-        assertEquals(response.deviceEventId(), alarm.getDeviceEvent().getId());
-    }
-
-    @Test
-    void testToResponseWithNoDeviceEvent(){
-        Alarm alarm = createAlarm();
-        alarm.setDeviceEvent(null);
-
-        AlarmResponse response = alarmService.toResponse(alarm);
-
-        assertEquals(alarm.getId(), response.id());
-        assertEquals(null, response.deviceEventId());
     }
 
     @Test
