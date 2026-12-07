@@ -8,8 +8,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.awt.*;
-
 @RestController
 public class DeviceStatusController {
     private final DeviceStatusService deviceStatusService;

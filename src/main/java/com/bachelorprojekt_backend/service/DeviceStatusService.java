@@ -1,6 +1,7 @@
 package com.bachelorprojekt_backend.service;
 
 import com.bachelorprojekt_backend.dto.DeviceStatusDTO;
+import com.bachelorprojekt_backend.dto.DigitalDoorStatusDTO;
 import com.bachelorprojekt_backend.model.CurrentStatusReading;
 import com.bachelorprojekt_backend.model.Device;
 import com.bachelorprojekt_backend.model.DeviceEvent;
@@ -42,15 +43,15 @@ public class DeviceStatusService {
     public void saveDeviceStatus(DeviceStatusDTO deviceStatusDTO, UUID deviceId) {
         Device device = deviceRepository.findByIdForStatusUpdate(deviceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Device not found"));
+        DigitalDoorStatusDTO digitalDoorStatus = requireDigitalDoorStatus(device, deviceStatusDTO);
 
         CurrentStatusReading currentStatusReading = currentStatusReadingRepository.findByDevice(device);
         if (currentStatusReading != null) {
             if (!deviceStatusDTO.readAt().isAfter(currentStatusReading.getReadAt())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Status timestamp must be newer than the current status");
             }
-            if (device.getDeviceType() == DeviceType.DIGITAL_DOOR
-                    && Boolean.FALSE.equals(currentStatusReading.getState().getDoorOpen())
-                    && Boolean.TRUE.equals(deviceStatusDTO.doorOpen())) {
+            if (Boolean.FALSE.equals(currentStatusReading.getState().getDoorOpen())
+                    && Boolean.TRUE.equals(digitalDoorStatus.doorOpen())) {
                 DeviceEvent event = new DeviceEvent();
                 event.setId(UUID.randomUUID());
                 event.setDevice(device);
@@ -67,9 +68,21 @@ public class DeviceStatusService {
         }
 
         currentStatusReading.setReadAt(deviceStatusDTO.readAt());
-        currentStatusReading.setState(new StatusReadingState(deviceStatusDTO.batteryLevel(), deviceStatusDTO.locked(),
-                deviceStatusDTO.doorOpen(), deviceStatusDTO.isOnline()));
+        currentStatusReading.setState(new StatusReadingState(deviceStatusDTO.batteryLevel(), digitalDoorStatus.locked(),
+                digitalDoorStatus.doorOpen(), deviceStatusDTO.isOnline()));
         currentStatusReadingRepository.save(currentStatusReading);
+    }
+
+    private DigitalDoorStatusDTO requireDigitalDoorStatus(Device device, DeviceStatusDTO status) {
+        if (device.getDeviceType() != DeviceType.DIGITAL_DOOR) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Unsupported status payload for device type " + device.getDeviceType());
+        }
+        if (status instanceof DigitalDoorStatusDTO digitalDoorStatus) {
+            return digitalDoorStatus;
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Status payload does not match device type " + device.getDeviceType());
     }
 
     public StatusReading fromCurrentStatusReading(CurrentStatusReading currentStatusReading) {

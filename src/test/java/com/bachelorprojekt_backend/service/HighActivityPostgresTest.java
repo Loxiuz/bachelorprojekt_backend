@@ -3,7 +3,7 @@ package com.bachelorprojekt_backend.service;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.bachelorprojekt_backend.dto.DeviceStatusDTO;
+import com.bachelorprojekt_backend.dto.DigitalDoorStatusDTO;
 import com.bachelorprojekt_backend.model.Device;
 import com.bachelorprojekt_backend.model.DeviceEvent;
 import com.bachelorprojekt_backend.model.Door;
@@ -16,6 +16,7 @@ import com.bachelorprojekt_backend.repository.TenantAlarmRuleConfigRepository;
 import com.bachelorprojekt_backend.repository.StatusReadingRepository;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.DeviceEventType;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,7 +27,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -97,7 +97,7 @@ class HighActivityPostgresTest {
     }
 
     private void send(UUID deviceId, long seconds, boolean open) {
-        statuses.saveDeviceStatus(new DeviceStatusDTO(base.plusSeconds(seconds), 75, true, open, true), deviceId);
+        statuses.saveDeviceStatus(new DigitalDoorStatusDTO(base.plusSeconds(seconds), 75, true, open, true), deviceId);
     }
 
     @Test
@@ -121,11 +121,11 @@ class HighActivityPostgresTest {
         });
         assertTrue(appender.list.isEmpty());
 
-        RuleService recreatedRules = new RuleService(configs, openings, objectMapper, alarmService);
+        RuleService recreatedRules = new RuleService(openings, alarmService, configs, objectMapper);
         DeviceStatusService recreatedStatusService = new DeviceStatusService(
                 devices, readings, currentReadings, openings, recreatedRules);
         transactions.executeWithoutResult(status -> recreatedStatusService.saveDeviceStatus(
-                new DeviceStatusDTO(base.plusSeconds(241), 75, true, true, true), device));
+                new DigitalDoorStatusDTO(base.plusSeconds(241), 75, true, true, true), device));
         assertEquals(1, appender.list.size());
         send(device, 242, false);
         send(device, 301, true);
