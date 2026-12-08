@@ -7,6 +7,8 @@ import com.bachelorprojekt_backend.repository.DeviceEventRepository;
 import com.bachelorprojekt_backend.repository.TenantAlarmRuleConfigRepository;
 import com.bachelorprojekt_backend.rule.HighActivityRule;
 import com.bachelorprojekt_backend.rule.LowBatteryRule;
+import com.bachelorprojekt_backend.service.rule_evaluator.HighActivityRuleEvaluator;
+import com.bachelorprojekt_backend.service.rule_evaluator.LowBatteryRuleEvaluator;
 import com.bachelorprojekt_backend.types.RuleType;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.DeviceEventType;
@@ -37,6 +39,8 @@ class RuleServiceTest {
                "ruleCondition":{"openings":5,"withinMinutes":10}}
             ]}
             """;
+    private final HighActivityRuleEvaluator highActivityEv = new HighActivityRuleEvaluator(rules, openings);
+    private final LowBatteryRuleEvaluator lowBatteryEv = new LowBatteryRuleEvaluator(rules);
 
     private void config(UUID id, String json) {
         TenantAlarmRuleConfig config = new TenantAlarmRuleConfig();
@@ -83,7 +87,7 @@ class RuleServiceTest {
                 """);
 
         assertEquals(List.of(new HighActivityRule("Valid", 5, 10)),
-                rules.getHighActivityRulesConfig(tenantId, DeviceType.DIGITAL_DOOR));
+                highActivityEv.getRulesConfig(tenantId, DeviceType.DIGITAL_DOOR));
     }
 
     @Test
@@ -102,7 +106,7 @@ class RuleServiceTest {
                 """);
 
         assertEquals(List.of(new LowBatteryRule("Valid low battery", 15)),
-                rules.getLowBatteryRulesConfig(tenantId, DeviceType.DIGITAL_DOOR));
+                lowBatteryEv.getRulesConfig(tenantId, DeviceType.DIGITAL_DOOR));
     }
 
     @Test

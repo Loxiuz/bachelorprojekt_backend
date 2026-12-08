@@ -61,16 +61,8 @@ public class RuleService {
         highActivityRuleEvaluator.evaluate(event);
     }
 
-    public List<HighActivityRule> getHighActivityRulesConfig(UUID tenantId, DeviceType deviceType) {
-        return highActivityRuleEvaluator.getRulesConfig(tenantId, deviceType);
-    }
-
     public void evaluateLowBatteryRule(DeviceEvent event, StatusReadingState currentState) {
         lowBatteryRuleEvaluator.evaluate(event, currentState);
-    }
-
-    public List<LowBatteryRule> getLowBatteryRulesConfig(UUID tenantId, DeviceType deviceType) {
-        return lowBatteryRuleEvaluator.getRulesConfig(tenantId, deviceType);
     }
 
     public void evaluateDoorOpenTooLongRule(DeviceEvent event){
@@ -101,8 +93,8 @@ public class RuleService {
 
         List<R> result = new ArrayList<>();
         for (JsonNode rule : rules) {
-            if (!ruleType.name().equals(rule.path("ruleType").asText()) ||
-                    !deviceType.name().equals(rule.path("deviceType").asText())) {
+            if (!ruleType.name().equals(rule.path("ruleType").asString()) ||
+                    !deviceType.name().equals(rule.path("deviceType").asString())) {
                 continue;
             }
             mapper.apply(rule).ifPresent(result::add);
@@ -132,11 +124,11 @@ public class RuleService {
 
 
     public String ruleName(JsonNode rule) {
-        String name = rule.path("name").asText();
+        String name = rule.path("name").asString();
         if (name != null && !name.isBlank()) {
             return name;
         }
-        return rule.path("ruleName").asText();
+        return rule.path("ruleName").asString();
     }
 
     private TenantAlarmRuleConfig getConfig(UUID tenantId) {
