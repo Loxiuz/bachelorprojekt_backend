@@ -1,6 +1,7 @@
 package com.bachelorprojekt_backend.service;
 
 import com.bachelorprojekt_backend.dto.DeviceStatusDTO;
+import com.bachelorprojekt_backend.dto.DigitalDoorStatusDTO;
 import com.bachelorprojekt_backend.model.*;
 import com.bachelorprojekt_backend.repository.CurrentStatusReadingRepository;
 import com.bachelorprojekt_backend.repository.DeviceRepository;
@@ -31,11 +32,12 @@ class DeviceStatusServiceTest {
     private final DeviceStatusService service = new DeviceStatusService(devices, readings, currentStatusReadings, events, rules);
     private final UUID deviceId = UUID.randomUUID();
     private final Instant readAt = Instant.parse("2026-01-01T12:00:00Z");
-    private final DeviceStatusDTO status = new DeviceStatusDTO(readAt, 75, true, false, true);
+    private final DeviceStatusDTO status = new DigitalDoorStatusDTO(readAt, 75, true, false, true);
 
     @Test
     void savesFirstSnapshotAsCurrentWithoutHistory() {
         Device device = new Device();
+        device.setDeviceType(DeviceType.DIGITAL_DOOR);
         when(devices.findByIdForStatusUpdate(deviceId)).thenReturn(Optional.of(device));
 
         service.saveDeviceStatus(status, deviceId);
@@ -60,6 +62,7 @@ class DeviceStatusServiceTest {
     @Test
     void archivesEachPreviousSnapshotAndUpdatesTheSameCurrentRow() {
         Device device = new Device();
+        device.setDeviceType(DeviceType.DIGITAL_DOOR);
         when(devices.findByIdForStatusUpdate(deviceId)).thenReturn(Optional.of(device));
         when(currentStatusReadings.findByDevice(device)).thenReturn(null);
 
@@ -70,8 +73,8 @@ class DeviceStatusServiceTest {
         UUID currentId = currentReading.getId();
         when(currentStatusReadings.findByDevice(device)).thenReturn(currentReading);
 
-        var second = new DeviceStatusDTO(readAt.plusSeconds(60), 50, false, true, false);
-        var third = new DeviceStatusDTO(readAt.plusSeconds(120), 25, true, true, true);
+        var second = new DigitalDoorStatusDTO(readAt.plusSeconds(60), 50, false, true, false);
+        var third = new DigitalDoorStatusDTO(readAt.plusSeconds(120), 25, true, true, true);
         service.saveDeviceStatus(second, deviceId);
         service.saveDeviceStatus(third, deviceId);
 
@@ -119,8 +122,8 @@ class DeviceStatusServiceTest {
         verify(currentStatusReadings).save(current.capture());
         when(currentStatusReadings.findByDevice(device)).thenReturn(current.getValue());
 
-        service.saveDeviceStatus(new DeviceStatusDTO(readAt.plusSeconds(1), 75, true, true, true), deviceId);
-        service.saveDeviceStatus(new DeviceStatusDTO(readAt.plusSeconds(2), 75, true, true, true), deviceId);
+        service.saveDeviceStatus(new DigitalDoorStatusDTO(readAt.plusSeconds(1), 75, true, true, true), deviceId);
+        service.saveDeviceStatus(new DigitalDoorStatusDTO(readAt.plusSeconds(2), 75, true, true, true), deviceId);
 
         var event = org.mockito.ArgumentCaptor.forClass(DeviceEvent.class);
         verify(events).save(event.capture());
@@ -137,13 +140,14 @@ class DeviceStatusServiceTest {
         Device device = new Device();
         device.setDeviceType(DeviceType.DIGITAL_DOOR);
         when(devices.findByIdForStatusUpdate(deviceId)).thenReturn(Optional.of(device));
-        service.saveDeviceStatus(new DeviceStatusDTO(readAt, 75, true, true, true), deviceId);
+        service.saveDeviceStatus(new DigitalDoorStatusDTO(readAt, 75, true, true, true), deviceId);
         verifyNoInteractions(events, rules);
     }
 
     @Test
     void rejectsSameOrOlderTimestampWithoutChanges() {
         Device device = new Device();
+        device.setDeviceType(DeviceType.DIGITAL_DOOR);
         when(devices.findByIdForStatusUpdate(deviceId)).thenReturn(Optional.of(device));
         var current = new CurrentStatusReading();
         current.setReadAt(readAt);
@@ -151,7 +155,7 @@ class DeviceStatusServiceTest {
 
         for (Instant time : List.of(readAt, readAt.minusSeconds(1))) {
             ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                    () -> service.saveDeviceStatus(new DeviceStatusDTO(time, 75, true, true, true), deviceId));
+                    () -> service.saveDeviceStatus(new DigitalDoorStatusDTO(time, 75, true, true, true), deviceId));
             assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         }
         verify(currentStatusReadings, never()).save(any());
@@ -160,12 +164,25 @@ class DeviceStatusServiceTest {
     }
 
     @Test
+    void rejectsPayloadForUnsupportedDeviceType() {
+        Device device = new Device();
+        device.setDeviceType(DeviceType.LOCK);
+        when(devices.findByIdForStatusUpdate(deviceId)).thenReturn(Optional.of(device));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.saveDeviceStatus(status, deviceId));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verifyNoInteractions(currentStatusReadings, readings, events, rules);
+    }
+
+    @Test
     void validatesSnapshotFields() {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             var validator = factory.getValidator();
             assertTrue(validator.validate(status).isEmpty());
-            assertFalse(validator.validate(new DeviceStatusDTO(readAt, 101, true, false, true)).isEmpty());
-            assertFalse(validator.validate(new DeviceStatusDTO(null, 0, true, false, null)).isEmpty());
+            assertFalse(validator.validate(new DigitalDoorStatusDTO(readAt, 101, true, false, true)).isEmpty());
+            assertFalse(validator.validate(new DigitalDoorStatusDTO(null, 0, true, false, null)).isEmpty());
         }
     }
 }

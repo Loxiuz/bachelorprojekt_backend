@@ -11,8 +11,8 @@ import com.bachelorprojekt_backend.types.RuleType;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.DeviceEventType;
 import com.bachelorprojekt_backend.types.Severity;
-import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
+import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
@@ -26,7 +26,7 @@ class RuleServiceTest {
     private final TenantAlarmRuleConfigRepository configs = mock(TenantAlarmRuleConfigRepository.class);
     private final DeviceEventRepository openings = mock(DeviceEventRepository.class);
     private final AlarmService alarms = mock(AlarmService.class);
-    private final RuleService rules = new RuleService(configs, openings, JsonMapper.builder().build(), alarms);
+    private final RuleService rules = new RuleService(openings, alarms, configs, JsonMapper.builder().build());
     private final UUID tenantId = UUID.randomUUID();
     private final UUID deviceId = UUID.randomUUID();
     private final UUID doorId = UUID.randomUUID();

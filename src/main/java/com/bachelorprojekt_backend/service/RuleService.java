@@ -1,22 +1,24 @@
 package com.bachelorprojekt_backend.service;
 
 import com.bachelorprojekt_backend.alarm.AlarmScenario;
-import com.bachelorprojekt_backend.alarm.HighActivityAlarm;
-import com.bachelorprojekt_backend.alarm.LowBatteryAlarm;
-import com.bachelorprojekt_backend.model.*;
+import com.bachelorprojekt_backend.model.Device;
+import com.bachelorprojekt_backend.model.DeviceEvent;
+import com.bachelorprojekt_backend.model.StatusReadingState;
+import com.bachelorprojekt_backend.model.TenantAlarmRuleConfig;
 import com.bachelorprojekt_backend.repository.DeviceEventRepository;
 import com.bachelorprojekt_backend.repository.TenantAlarmRuleConfigRepository;
 import com.bachelorprojekt_backend.rule.HighActivityRule;
 import com.bachelorprojekt_backend.rule.LowBatteryRule;
-import com.bachelorprojekt_backend.types.*;
+import com.bachelorprojekt_backend.service.rule_evaluator.HighActivityRuleEvaluator;
+import com.bachelorprojekt_backend.service.rule_evaluator.LowBatteryRuleEvaluator;
+import com.bachelorprojekt_backend.types.DeviceType;
+import com.bachelorprojekt_backend.types.RuleType;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.core.JacksonException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -26,17 +28,19 @@ import java.util.function.Function;
 @Slf4j
 @Service
 public class RuleService {
-    private final TenantAlarmRuleConfigRepository tenantAlarmRuleConfigRepository;
-    private final DeviceEventRepository deviceEventRepository;
-    private final ObjectMapper objectMapper;
+    private final HighActivityRuleEvaluator highActivityRuleEvaluator;
+    private final LowBatteryRuleEvaluator lowBatteryRuleEvaluator;
     private final AlarmService alarmService;
+    private final TenantAlarmRuleConfigRepository tenantAlarmRuleConfigRepository;
+    private final ObjectMapper objectMapper;
 
-    public RuleService(TenantAlarmRuleConfigRepository tenantAlarmRuleConfigRepository, DeviceEventRepository deviceEventRepository,
-                       ObjectMapper objectMapper, AlarmService alarmService) {
-        this.tenantAlarmRuleConfigRepository = tenantAlarmRuleConfigRepository;
-        this.deviceEventRepository = deviceEventRepository;
-        this.objectMapper = objectMapper;
+    public RuleService(DeviceEventRepository deviceEventRepository, AlarmService alarmService,
+                       TenantAlarmRuleConfigRepository tenantAlarmRuleConfigRepository, ObjectMapper objectMapper) {
         this.alarmService = alarmService;
+        this.tenantAlarmRuleConfigRepository = tenantAlarmRuleConfigRepository;
+        this.objectMapper = objectMapper;
+        this.highActivityRuleEvaluator = new HighActivityRuleEvaluator(this, deviceEventRepository);
+        this.lowBatteryRuleEvaluator = new LowBatteryRuleEvaluator(this);
     }
 
     public void evaluateEventAndState(DeviceEvent event, StatusReadingState currentState) {
@@ -54,60 +58,19 @@ public class RuleService {
     }
 
     public void evaluateHighActivityRule(DeviceEvent event) {
-        Device device = event.getDevice();
-        Tenant tenant = device.getDoor().getTenant();
-        Instant openedAt = event.getOccurredAt();
-        for (HighActivityRule rule : getHighActivityRulesConfig(tenant.getId(), device.getDeviceType())) {
-            Instant start = openedAt.minus(rule.withinMinutes(), ChronoUnit.MINUTES);
-            long openings = deviceEventRepository.countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(
-                    device.getId(), DeviceEventType.DOOR_OPENED, start, openedAt);
-            if (openings == rule.openings()) {
-                HighActivityAlarm alarm = new HighActivityAlarm(
-                        RuleType.HIGH_ACTIVITY, tenant.getId(), device.getId(),
-                        device.getDoor().getId(), event.getId(), rule.name(), Severity.HIGH, openedAt, openings, rule.withinMinutes());
-                saveAndPublishAlarm(event, alarm);
-            }
-        }
+        highActivityRuleEvaluator.evaluate(event);
     }
 
     public List<HighActivityRule> getHighActivityRulesConfig(UUID tenantId, DeviceType deviceType) {
-        return getRulesConfig(tenantId, deviceType, RuleType.HIGH_ACTIVITY, this::toHighActivityRule);
-    }
-
-    private Optional<HighActivityRule> toHighActivityRule(JsonNode rule) {
-        JsonNode condition = rule.path("ruleCondition");
-        if (positiveInt(condition.get("openings")) || positiveInt(condition.get("withinMinutes"))) {
-            log.warn("Invalid high activity rule: openings and withinMinutes must be positive integers");
-            return Optional.empty();
-        }
-        return Optional.of(new HighActivityRule(ruleName(rule), condition.get("openings").intValue(),
-                condition.get("withinMinutes").intValue()));
+        return highActivityRuleEvaluator.getRulesConfig(tenantId, deviceType);
     }
 
     public void evaluateLowBatteryRule(DeviceEvent event, StatusReadingState currentState) {
-        Device device = event.getDevice();
-        Tenant tenant = device.getDoor().getTenant();
-        for (LowBatteryRule rule : getLowBatteryRulesConfig(tenant.getId(), device.getDeviceType())) {
-            int batteryLevel = currentState.getBatteryLevel();
-            if (batteryLevel <= rule.minimumLevel()) {
-                saveAndPublishAlarm(event, new LowBatteryAlarm(
-                        RuleType.LOW_BATTERY, tenant.getId(), device.getId(),
-                        device.getDoor().getId(), event.getId(), rule.name(), Severity.MEDIUM, event.getOccurredAt(), batteryLevel));
-            }
-        }
+        lowBatteryRuleEvaluator.evaluate(event, currentState);
     }
 
     public List<LowBatteryRule> getLowBatteryRulesConfig(UUID tenantId, DeviceType deviceType) {
-        return getRulesConfig(tenantId, deviceType, RuleType.LOW_BATTERY, this::toLowBatteryRule);
-    }
-
-    private Optional<LowBatteryRule> toLowBatteryRule(JsonNode rule) {
-        JsonNode condition = rule.path("ruleCondition");
-        if (positiveInt(condition.get("minimumLevel"))) {
-            log.warn("Invalid low battery rule: minimumLevel must be a positive integer");
-            return Optional.empty();
-        }
-        return Optional.of(new LowBatteryRule(ruleName(rule), condition.get("minimumLevel").intValue()));
+        return lowBatteryRuleEvaluator.getRulesConfig(tenantId, deviceType);
     }
 
     public void evaluateDoorOpenTooLongRule(DeviceEvent event){
@@ -122,14 +85,14 @@ public class RuleService {
         //TODO: Burde blive implementeret, men er ikke prioriteret
     }
 
-    private void saveAndPublishAlarm(DeviceEvent event, AlarmScenario alarmScenario) {
+    public void saveAndPublishAlarm(DeviceEvent event, AlarmScenario alarmScenario) {
         var savedAlarm = alarmService.saveAlarm(event, alarmScenario);
         log.info("Rule type of alarm to be saved: {}", savedAlarm.getType()); // Log for testing purposes
         alarmService.send(alarmScenario);
         alarmService.publishCreated(savedAlarm.getId());
     }
 
-    private <R> List<R> getRulesConfig(UUID tenantId, DeviceType deviceType, RuleType ruleType,
+    public <R> List<R> getRulesConfig(UUID tenantId, DeviceType deviceType, RuleType ruleType,
                                        Function<JsonNode, Optional<R>> mapper) {
         JsonNode rules = getRulesArray(tenantId);
         if (rules == null) {
@@ -138,8 +101,8 @@ public class RuleService {
 
         List<R> result = new ArrayList<>();
         for (JsonNode rule : rules) {
-            if (!ruleType.name().equals(rule.path("ruleType").asString()) ||
-                    !deviceType.name().equals(rule.path("deviceType").asString())) {
+            if (!ruleType.name().equals(rule.path("ruleType").asText()) ||
+                    !deviceType.name().equals(rule.path("deviceType").asText())) {
                 continue;
             }
             mapper.apply(rule).ifPresent(result::add);
@@ -168,12 +131,12 @@ public class RuleService {
     }
 
 
-    private String ruleName(JsonNode rule) {
-        String name = rule.path("name").asString();
+    public String ruleName(JsonNode rule) {
+        String name = rule.path("name").asText();
         if (name != null && !name.isBlank()) {
             return name;
         }
-        return rule.path("ruleName").asString();
+        return rule.path("ruleName").asText();
     }
 
     private TenantAlarmRuleConfig getConfig(UUID tenantId) {
@@ -186,7 +149,7 @@ public class RuleService {
     }
 
 
-    private boolean positiveInt(JsonNode value) {
+    public boolean positiveInt(JsonNode value) {
         return value == null || !value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() <= 0;
     }
 }

@@ -1,6 +1,7 @@
 package com.bachelorprojekt_backend.controller;
 
 import com.bachelorprojekt_backend.dto.DeviceStatusDTO;
+import com.bachelorprojekt_backend.dto.DigitalDoorStatusDTO;
 import com.bachelorprojekt_backend.service.DeviceStatusService;
 import com.bachelorprojekt_backend.security.DevicePrincipal;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ class DeviceStatusControllerTest {
         verify(service).saveDeviceStatus(saved.capture(), eq(deviceId));
         assertEquals(Instant.parse("2026-01-01T12:00:00Z"), saved.getValue().readAt());
         assertTrue(saved.getValue().isOnline());
+        assertInstanceOf(DigitalDoorStatusDTO.class, saved.getValue());
     }
 
     @Test
