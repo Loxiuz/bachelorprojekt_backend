@@ -1,14 +1,15 @@
-package com.bachelorprojekt_backend.service;
+package com.bachelorprojekt_backend.service.rule_evaluator;
 
 import com.bachelorprojekt_backend.alarm.LowBatteryAlarm;
 import com.bachelorprojekt_backend.model.Device;
 import com.bachelorprojekt_backend.model.DeviceEvent;
 import com.bachelorprojekt_backend.model.StatusReadingState;
 import com.bachelorprojekt_backend.rule.LowBatteryRule;
+import com.bachelorprojekt_backend.service.RuleService;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.RuleType;
 import com.bachelorprojekt_backend.types.Severity;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;

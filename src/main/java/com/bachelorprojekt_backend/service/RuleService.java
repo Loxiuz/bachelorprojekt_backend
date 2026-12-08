@@ -9,11 +9,13 @@ import com.bachelorprojekt_backend.repository.DeviceEventRepository;
 import com.bachelorprojekt_backend.repository.TenantAlarmRuleConfigRepository;
 import com.bachelorprojekt_backend.rule.HighActivityRule;
 import com.bachelorprojekt_backend.rule.LowBatteryRule;
+import com.bachelorprojekt_backend.service.rule_evaluator.HighActivityRuleEvaluator;
+import com.bachelorprojekt_backend.service.rule_evaluator.LowBatteryRuleEvaluator;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.RuleType;
-import com.fasterxml.jackson.core.JacksonException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.core.JacksonException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
