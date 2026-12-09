@@ -151,10 +151,8 @@ INSERT INTO users (id,username, password, role_id, tenant_id) VALUES
 
 -- Muligvis nødvendig i frontend
 INSERT INTO permissions (id, permission_name) VALUES
-    (1, 'MANAGE_USERS'),
-    (2, 'VIEW_ACTIVITIES');
+    (1, 'VIEW_ACTIVITIES');
 
 INSERT INTO roles_permissions(role_id, permission_id) VALUES
 (1, 1),
-(1, 2),
-(2, 2);
+(2, 1);

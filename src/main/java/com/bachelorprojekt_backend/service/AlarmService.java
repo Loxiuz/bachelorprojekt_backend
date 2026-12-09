@@ -19,10 +19,13 @@ import java.util.UUID;
 public class AlarmService {
     private final ApplicationEventPublisher events;
     private final AlarmRepository alarmRepository;
+    private final TenantAccessService tenantAccessService;
 
-    public AlarmService(ApplicationEventPublisher events, AlarmRepository alarmRepository) {
+    public AlarmService(ApplicationEventPublisher events, AlarmRepository alarmRepository,
+                        TenantAccessService tenantAccessService) {
         this.events = events;
         this.alarmRepository = alarmRepository;
+        this.tenantAccessService = tenantAccessService;
     }
 
     public <T> void send(T alarm) {
@@ -53,7 +56,8 @@ public class AlarmService {
     }
 
     public void acknowledgeAlarm(UUID alarmId) throws NotFoundException {
-        Alarm alarm = alarmRepository.findById(alarmId).orElse(null);
+        UUID tenantId = tenantAccessService.getCurrentTenantId();
+        Alarm alarm = alarmRepository.findByIdAndDevice_Door_Tenant_Id(alarmId, tenantId).orElse(null);
         if(alarm == null ) {
             throw new NotFoundException("Alarm not found with id: " + alarmId);
         }

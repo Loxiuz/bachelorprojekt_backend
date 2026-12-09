@@ -26,8 +26,10 @@ import static org.mockito.Mockito.when;
 class ActivityServiceTest {
     private final AlarmRepository alarmRepository = mock(AlarmRepository.class);
     private final DeviceEventRepository eventRepository = mock(DeviceEventRepository.class);
+    private final TenantAccessService tenantAccessService = mock(TenantAccessService.class);
+    private final UUID tenantId = UUID.randomUUID();
     private final ActivityService service =
-            new ActivityService(alarmRepository, eventRepository, new DoorAddressFormatter());
+            new ActivityService(alarmRepository, eventRepository, new DoorAddressFormatter(), tenantAccessService);
 
     @Test
     void allTabReturnsMergedActivitiesSortedByTime() {
@@ -36,23 +38,25 @@ class ActivityServiceTest {
         DeviceEvent event = event("Event device", "Back door", "Floor 1",
                 Instant.parse("2026-01-01T11:00:00Z"), DeviceEventType.DOOR_OPENED);
 
-        when(alarmRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(alarm));
-        when(eventRepository.findAllByOrderByOccurredAtDesc()).thenReturn(List.of(event));
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId)).thenReturn(List.of(alarm));
+        when(eventRepository.findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(tenantId)).thenReturn(List.of(event));
 
         List<ActivityListItemResponse> response = service.getActivities("all", null);
 
         assertEquals(2, response.size());
         assertEquals("EVENT", response.get(0).category());
         assertEquals("ALARM", response.get(1).category());
-        verify(alarmRepository).findAllByOrderByCreatedAtDesc();
-        verify(eventRepository).findAllByOrderByOccurredAtDesc();
+        verify(alarmRepository).findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId);
+        verify(eventRepository).findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(tenantId);
     }
 
     @Test
     void openingsTabReturnsDoorOpenedEventsOnly() {
         DeviceEvent opened = event("Event device", "Back door", "Floor 1",
                 Instant.parse("2026-01-01T11:00:00Z"), DeviceEventType.DOOR_OPENED);
-        when(eventRepository.findAllByEventTypeOrderByOccurredAtDesc(DeviceEventType.DOOR_OPENED))
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+        when(eventRepository.findAllByEventTypeAndDevice_Door_Tenant_IdOrderByOccurredAtDesc(DeviceEventType.DOOR_OPENED, tenantId))
                 .thenReturn(List.of(opened));
 
         List<ActivityListItemResponse> response = service.getActivities("openings", null);
@@ -66,7 +70,8 @@ class ActivityServiceTest {
     void monitoringTabReturnsAlarmsOnly() {
         Alarm alarm = alarm("Alarm device", "Main entrance", "Ground floor",
                 Instant.parse("2026-01-01T10:00:00Z"), RuleType.LOW_BATTERY, true);
-        when(alarmRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(alarm));
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId)).thenReturn(List.of(alarm));
 
         List<ActivityListItemResponse> response = service.getActivities("overvågning", null);
 
@@ -83,8 +88,9 @@ class ActivityServiceTest {
         DeviceEvent event = event("Beta Unit", "Back door", "Floor 1",
                 Instant.parse("2026-01-01T11:00:00Z"), DeviceEventType.DEVICE_ERROR);
 
-        when(alarmRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(alarm));
-        when(eventRepository.findAllByOrderByOccurredAtDesc()).thenReturn(List.of(event));
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId)).thenReturn(List.of(alarm));
+        when(eventRepository.findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(tenantId)).thenReturn(List.of(event));
 
         List<ActivityListItemResponse> byDevice = service.getActivities("all", "beta");
         List<ActivityListItemResponse> byAddress = service.getActivities("all", "ground");
@@ -100,6 +106,7 @@ class ActivityServiceTest {
 
     @Test
     void invalidTabReturnsBadRequest() {
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
         ResponseStatusException error =
                 assertThrows(ResponseStatusException.class, () -> service.getActivities("unknown", null));
         assertEquals(400, error.getStatusCode().value());
@@ -142,4 +149,3 @@ class ActivityServiceTest {
         return device;
     }
 }
-
