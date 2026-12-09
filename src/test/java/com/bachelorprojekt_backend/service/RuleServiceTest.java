@@ -13,6 +13,7 @@ import com.bachelorprojekt_backend.types.RuleType;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.DeviceEventType;
 import com.bachelorprojekt_backend.types.Severity;
+import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
@@ -28,20 +29,21 @@ class RuleServiceTest {
     private final TenantAlarmRuleConfigRepository configs = mock(TenantAlarmRuleConfigRepository.class);
     private final DeviceEventRepository openings = mock(DeviceEventRepository.class);
     private final AlarmService alarms = mock(AlarmService.class);
-    private final RuleService rules = new RuleService(openings, alarms, configs, JsonMapper.builder().build());
+    private final ObjectMapper objectMapper = JsonMapper.builder().build();
+    private final RuleConfigService ruleConfigs = new RuleConfigService(configs, objectMapper);
+    private final HighActivityRuleEvaluator highActivityEv = new HighActivityRuleEvaluator(openings, ruleConfigs, alarms);
+    private final LowBatteryRuleEvaluator lowBatteryEv = new LowBatteryRuleEvaluator(ruleConfigs, alarms);
+    private final RuleService rules = new RuleService(highActivityEv, lowBatteryEv);
     private final UUID tenantId = UUID.randomUUID();
     private final UUID deviceId = UUID.randomUUID();
     private final UUID doorId = UUID.randomUUID();
     private final Instant now = Instant.parse("2026-01-01T12:00:00Z");
     private static final String CONFIG = """
             {"rules":[
-              {"ruleName":"Høj aktivitet","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
+              {"RuleId":"high_activity_1","ruleName":"Høj aktivitet","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                "ruleCondition":{"openings":5,"withinMinutes":10}}
             ]}
             """;
-    private final HighActivityRuleEvaluator highActivityEv = new HighActivityRuleEvaluator(rules, openings);
-    private final LowBatteryRuleEvaluator lowBatteryEv = new LowBatteryRuleEvaluator(rules);
-
     private void config(UUID id, String json) {
         TenantAlarmRuleConfig config = new TenantAlarmRuleConfig();
         config.setRuleConfig(json);
@@ -74,19 +76,19 @@ class RuleServiceTest {
     void filtersRulesAndKeepsValidOnesWhenOthersAreInvalid() {
         config(tenantId, """
                 {"rules":[
-                  {"ruleName":"Ignored","ruleType":"OTHER"},
-                  {"ruleName":"Other device","ruleType":"HIGH_ACTIVITY","deviceType":"OTHER",
+                  {"RuleId":"ignored","ruleName":"Ignored","ruleType":"OTHER"},
+                  {"RuleId":"other_device","ruleName":"Other device","ruleType":"HIGH_ACTIVITY","deviceType":"OTHER",
                    "ruleCondition":{"openings":2,"withinMinutes":3}},
-                  {"ruleName":"Invalid zero","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
+                  {"RuleId":"invalid_zero","ruleName":"Invalid zero","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"openings":0,"withinMinutes":10}},
-                  {"ruleName":"Invalid fractional","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
+                  {"RuleId":"invalid_fractional","ruleName":"Invalid fractional","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"openings":2.5,"withinMinutes":10}},
-                  {"ruleName":"Valid","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
+                  {"RuleId":"valid","ruleName":"Valid","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"openings":5,"withinMinutes":10}}
                 ]}
                 """);
 
-        assertEquals(List.of(new HighActivityRule("Valid", 5, 10)),
+        assertEquals(List.of(new HighActivityRule("valid", "Valid", 5, 10)),
                 highActivityEv.getRulesConfig(tenantId, DeviceType.DIGITAL_DOOR));
     }
 
@@ -94,18 +96,18 @@ class RuleServiceTest {
     void lowBatteryConfigUsesSameGenericFilteringAndValidationFlow() {
         config(tenantId, """
                 {"rules":[
-                  {"ruleName":"Wrong type","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
+                  {"RuleId":"wrong_type","ruleName":"Wrong type","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"openings":5,"withinMinutes":10}},
-                  {"ruleName":"Wrong device","ruleType":"LOW_BATTERY","deviceType":"OTHER",
+                  {"RuleId":"wrong_device","ruleName":"Wrong device","ruleType":"LOW_BATTERY","deviceType":"OTHER",
                    "ruleCondition":{"minimumLevel":20}},
-                  {"ruleName":"Invalid threshold","ruleType":"LOW_BATTERY","deviceType":"DIGITAL_DOOR",
+                  {"RuleId":"invalid_threshold","ruleName":"Invalid threshold","ruleType":"LOW_BATTERY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"minimumLevel":0}},
-                  {"ruleName":"Valid low battery","ruleType":"LOW_BATTERY","deviceType":"DIGITAL_DOOR",
+                  {"RuleId":"valid_low_battery","ruleName":"Valid low battery","ruleType":"LOW_BATTERY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"minimumLevel":15}}
                 ]}
                 """);
 
-        assertEquals(List.of(new LowBatteryRule("Valid low battery", 15)),
+        assertEquals(List.of(new LowBatteryRule("valid_low_battery", "Valid low battery", 15)),
                 lowBatteryEv.getRulesConfig(tenantId, DeviceType.DIGITAL_DOOR));
     }
 
@@ -144,6 +146,7 @@ class RuleServiceTest {
         assertEquals(tenantId, captured.getValue().tenantId());
         assertEquals(deviceId, captured.getValue().deviceId());
         assertEquals(doorId, captured.getValue().doorId());
+        assertEquals("high_activity_1", captured.getValue().ruleId());
         assertEquals("Høj aktivitet", captured.getValue().ruleName());
         assertEquals(now, captured.getValue().occurredAt());
         assertEquals(Severity.HIGH, captured.getValue().severity());
@@ -161,9 +164,9 @@ class RuleServiceTest {
         config(tenantId, CONFIG);
         config(otherTenant, """
                 {"rules":[
-                  {"ruleName":"Two","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
+                  {"RuleId":"two","ruleName":"Two","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"openings":2,"withinMinutes":3}},
-                  {"ruleName":"Three","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
+                  {"RuleId":"three","ruleName":"Three","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"openings":3,"withinMinutes":4}}
                 ]}
                 """);
@@ -182,6 +185,7 @@ class RuleServiceTest {
         rules.evaluateEventAndState(event(device(otherTenant), DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
         var captured = org.mockito.ArgumentCaptor.forClass(HighActivityAlarm.class);
         verify(alarms, times(2)).send(captured.capture());
+        assertEquals(List.of("two", "three"), captured.getAllValues().stream().map(HighActivityAlarm::ruleId).toList());
         assertEquals(List.of("Two", "Three"), captured.getAllValues().stream().map(HighActivityAlarm::ruleName).toList());
         assertTrue(captured.getAllValues().stream().allMatch(alarm -> otherTenant.equals(alarm.tenantId())));
         verify(alarms, times(2)).publishCreated(any(UUID.class));
@@ -200,7 +204,7 @@ class RuleServiceTest {
     void evaluateLowBatteryRule() {
         config(tenantId, """
                 {"rules":[
-                  {"ruleName":"Low battery","ruleType":"LOW_BATTERY","deviceType":"DIGITAL_DOOR",
+                  {"RuleId":"low_battery_1","ruleName":"Low battery","ruleType":"LOW_BATTERY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"minimumLevel":20}}
                 ]}
                 """);

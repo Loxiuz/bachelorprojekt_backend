@@ -2,12 +2,14 @@
 INSERT INTO roles (id, role_name) VALUES (1,'ROLE_ADMIN'),(2,'ROLE_USER');
 
 INSERT INTO tenants(id, tenant_name) VALUES (uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'), 'Test Tenant 1'),
-                                            (uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'), 'Test Tenant 2');
+                                            (uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'), 'Test Tenant 2'),
+                                            (uuid_in('8814357d-fee0-441f-9ba0-406fa729ebb8'), 'Test Tenant 3');
 
 INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
     (uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'), '{
       "rules": [
         {
+          "RuleId": "high_activity_1",
           "name": "Høj aktivitet",
           "ruleType": "HIGH_ACTIVITY",
           "deviceType": "DIGITAL_DOOR",
@@ -17,24 +19,111 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
           }
         },
         {
+          "RuleId": "low_battery_1",
           "name": "Lavt batteri",
           "ruleType": "LOW_BATTERY",
           "deviceType": "DIGITAL_DOOR",
           "ruleCondition": {
-            "minimumLevel": 15
+            "minimumLevel": 20
           }
         }
       ]
-    }', '{}'),
-    (uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'), '{"rules":[]}', '{}');
+    }', '{
+      "alarms": [
+        {
+          "RuleId": "high_activity_1",
+          "severity": "MEDIUM",
+          "notificationTypes": ["EMAIL"]
+        },
+        {
+          "RuleId": "low_battery_1",
+          "severity": "MEDIUM",
+          "notificationTypes": ["EMAIL"]
+        }
+      ]
+    }'
+        ),
+    (uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'),
+     '{
+      "rules": [
+       {
+         "RuleId": "high_activity_2",
+         "name": "Høj aktivitet aften",
+         "ruleType": "HIGH_ACTIVITY",
+         "deviceType": "DIGITAL_DOOR",
+         "ruleCondition": {
+           "openings": 5,
+           "withinMinutes": 10
+         }
+       },
+       {
+         "RuleId": "low_battery_2",
+         "name": "Lavt batteri kritisk",
+         "ruleType": "LOW_BATTERY",
+         "deviceType": "DIGITAL_DOOR",
+         "ruleCondition": {
+           "minimumLevel": 10
+         }
+       }
+     ]
+}', '{
+      "alarms": [
+        {
+          "RuleId": "high_activity_2",
+          "severity": "HIGH",
+          "notificationTypes": ["EMAIL"]
+        },
+        {
+          "RuleId": "low_battery_2",
+          "severity": "MEDIUM",
+          "notificationTypes": ["EMAIL"]
+        }
+      ]
+    }'),
+    (uuid_in('8814357d-fee0-441f-9ba0-406fa729ebb8'),
+     '{
+      "rules": [
+       {
+         "RuleId": "high_activity_3",
+         "name": "Høj aktivitet lager",
+         "ruleType": "HIGH_ACTIVITY",
+         "deviceType": "DIGITAL_DOOR",
+         "ruleCondition": {
+           "openings": 8,
+           "withinMinutes": 12
+         }
+       },
+       {
+         "RuleId": "low_battery_3",
+         "name": "Lavt batteri tidlig varsling",
+         "ruleType": "LOW_BATTERY",
+         "deviceType": "DIGITAL_DOOR",
+         "ruleCondition": {
+           "minimumLevel": 30
+         }
+       }
+     ]}', '{
+      "alarms": [
+        {
+          "RuleId": "high_activity_3",
+          "severity": "HIGH",
+          "notificationTypes": ["EMAIL"]
+        },
+        {
+          "RuleId": "low_battery_3",
+          "severity": "MEDIUM",
+          "notificationTypes": ["EMAIL"]
+        }
+      ]
+    }');
 
 INSERT INTO doors (id, tenant_id, name, location) VALUES
     (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a111'), uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'), 'Simulator door 1', 'Simulator'),
     (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a113'), uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'), 'Main entrance', 'Ground floor'),
-    (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a114'), uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'), 'Storage room', 'Basement'),
+    (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a114'), uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'), 'Storage room', 'Basement'),
     (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a222'), uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'), 'Simulator door 2', 'Simulator'),
-    (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a223'), uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'), 'Reception entrance', 'Ground floor'),
-    (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a224'), uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'), 'Back entrance', 'Loading area');
+    (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a223'), uuid_in('8814357d-fee0-441f-9ba0-406fa729ebb8'), 'Reception entrance', 'Ground floor'),
+    (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a224'), uuid_in('8814357d-fee0-441f-9ba0-406fa729ebb8'), 'Back entrance', 'Loading area');
 
 INSERT INTO devices (id, door_id, name, device_type, credential_hash) VALUES
     (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a111'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a111'), 'Simulator device 1', 'DIGITAL_DOOR', 'a839fdae05426a951f397f45dcdf85fe0493304acafc7d6e4f8ada69dc23f9e3'),
@@ -48,17 +137,24 @@ INSERT INTO device_events(id, device_id, event_type, occurred_at) VALUES
     (uuid_in('f06c72ee-56f1-4b6a-9a7a-18b58e36a111'), uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a111'), 'DOOR_OPENED', now()),
     (uuid_in('f06c72ee-56f1-4b6a-9a7a-18b58e36a222'), uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a222'), 'DOOR_OPENED', now());
 
-INSERT INTO alarms(id, device_id, type, device_event_id, created_at, acknowledged) VALUES
-    (uuid_in('e06c72ee-56f1-4b6a-9a7a-18b58e36a111'), uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a111'), 'HIGH_ACTIVITY', uuid_in('f06c72ee-56f1-4b6a-9a7a-18b58e36a111'), now(), false),
-    (uuid_in('e06c72ee-56f1-4b6a-9a7a-18b58e36a222'), uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a222'), 'LOW_BATTERY', uuid_in('f06c72ee-56f1-4b6a-9a7a-18b58e36a222'), now(), false);
-
 INSERT INTO users (id,username, password, role_id, tenant_id) VALUES
     (uuid_in('cf42006d-eb56-42d8-a959-c171af9be80e'),'admin','$2a$12$UjaMRw0tknm8BeXbD8MVp.g42jcWFKYy3L0dQdds3BIf4zlnR2Dvm', 1, uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca')),
-    (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d62'),'malte', '$2a$12$VxaQgWyJdReC.tJvFQC79OQM710shzYgjKNQ0iS16J3qMMKf6n8F.', 2, uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'));
+    (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d62'),'tenant1user1', '$2a$10$CrmFBq5eb6mx2YUTaVtvTeHXEJywoud8z0LC0gWwM9sF./izVqZCK', 2, uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca')),
+    (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d63'),'tenant1user2', '$2a$10$/w3C9lD8dEr7QFsggd8bp.EUbTd5/KrBDsb.pWbr11nC8hYYs0QfS', 2, uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca')),
+    (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d64'),'tenant1admin', '$2a$10$g40qHKu8WI6AofhK3Mz0seWKlPXAIHNv9xqR.1hAHrFT9A.qdCTWK', 2, uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca')),
+    (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d65'),'tenant2user1', '$2a$10$4dWH9LQxZDgorWFC01mwLeY3SxElJYQj1QcgFU6guUVrXL6g1n7Sa', 2, uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff')),
+    (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d66'),'tenant2user2', '$2a$10$BdDKgDM5.XB2RsPcq14uwOC26uMr581Pu/oQMQB36xZR2aqWMdVpK', 2, uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff')),
+    (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d67'),'tenant2admin', '$2a$10$f8rCVQI0c1bxk296O6./4.RXDfa2u3wce6tBsMTo8lN3npx1Yvi6i', 2, uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff')),
+    (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d68'),'tenant3user1', '$2a$10$zqAKyRsqVVUkPXuuovfiy.vzh.EDHUtepDCHOoJAQvyJDHiG6.baS', 2, uuid_in('8814357d-fee0-441f-9ba0-406fa729ebb8')),
+    (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d69'),'tenant3user2', '$2a$10$Q3byePYbUjPtgfVR/p3LKOuTl5hJssMb/3jjgm/tXcopV3myRkXw.', 2, uuid_in('8814357d-fee0-441f-9ba0-406fa729ebb8')),
+    (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d10'),'tenant3admin', '$2a$10$Xk4oo8SIHfMFYiPGQxUix.gtVbyStKYC2I6H7T6PFm.ZQvCQzC5li', 2, uuid_in('8814357d-fee0-441f-9ba0-406fa729ebb8'));
 
 -- Muligvis nødvendig i frontend
 INSERT INTO permissions (id, permission_name) VALUES
-    (1, 'MANAGE_USERS');
+    (1, 'MANAGE_USERS'),
+    (2, 'VIEW_ACTIVITIES');
 
 INSERT INTO roles_permissions(role_id, permission_id) VALUES
-(1, 1)
+(1, 1),
+(1, 2),
+(2, 2);

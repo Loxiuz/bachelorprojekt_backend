@@ -1,4 +1,4 @@
 package com.bachelorprojekt_backend.rule;
 
-public record LowBatteryRule (String name, int minimumLevel) {
+public record LowBatteryRule (String ruleId, String name, int minimumLevel) {
 }

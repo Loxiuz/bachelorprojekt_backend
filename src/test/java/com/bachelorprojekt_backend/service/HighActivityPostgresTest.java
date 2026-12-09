@@ -14,6 +14,8 @@ import com.bachelorprojekt_backend.repository.DeviceRepository;
 import com.bachelorprojekt_backend.repository.DeviceEventRepository;
 import com.bachelorprojekt_backend.repository.TenantAlarmRuleConfigRepository;
 import com.bachelorprojekt_backend.repository.StatusReadingRepository;
+import com.bachelorprojekt_backend.service.rule_evaluator.HighActivityRuleEvaluator;
+import com.bachelorprojekt_backend.service.rule_evaluator.LowBatteryRuleEvaluator;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.DeviceEventType;
 import tools.jackson.databind.ObjectMapper;
@@ -88,7 +90,7 @@ class HighActivityPostgresTest {
             TenantAlarmRuleConfig config = new TenantAlarmRuleConfig();
             config.setTenant(tenant);
             config.setRuleConfig("""
-                    {"rules":[{"ruleName":"High activity","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
+                    {"rules":[{"RuleId":"high_activity","ruleName":"High activity","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                       "ruleCondition":{"openings":%d,"withinMinutes":10}}]}
                     """.formatted(threshold));
             entityManager.persist(config);
@@ -121,7 +123,10 @@ class HighActivityPostgresTest {
         });
         assertTrue(appender.list.isEmpty());
 
-        RuleService recreatedRules = new RuleService(openings, alarmService, configs, objectMapper);
+        RuleConfigService ruleConfigService = new RuleConfigService(configs, objectMapper);
+        RuleService recreatedRules = new RuleService(
+                new HighActivityRuleEvaluator(openings, ruleConfigService, alarmService),
+                new LowBatteryRuleEvaluator(ruleConfigService, alarmService));
         DeviceStatusService recreatedStatusService = new DeviceStatusService(
                 devices, readings, currentReadings, openings, recreatedRules);
         transactions.executeWithoutResult(status -> recreatedStatusService.saveDeviceStatus(

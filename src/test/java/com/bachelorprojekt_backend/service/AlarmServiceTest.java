@@ -73,7 +73,7 @@ class AlarmServiceTest {
             var service = context.getBean(AlarmService.class);
             var transactions = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
             var alarm = new HighActivityAlarm(RuleType.HIGH_ACTIVITY, UUID.randomUUID(), UUID.randomUUID(),
-                                UUID.randomUUID(), UUID.randomUUID(), "High activity",
+                                UUID.randomUUID(), UUID.randomUUID(), "high_activity", "High activity",
                     Severity.HIGH, Instant.parse("2026-01-01T12:00:00Z"), 5, 10);
 
             transactions.executeWithoutResult(status -> {

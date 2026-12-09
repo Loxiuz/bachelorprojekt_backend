@@ -35,8 +35,8 @@ public class AlarmService {
 
     @TransactionalEventListener
     public void logCommittedAlarm(HighActivityAlarm alarm) {
-        log.warn("Alarm type={} tenantId={} deviceId={} doorId={} rule={} occurredAt={} openings={} withinMinutes={}",
-                alarm.type(), alarm.tenantId(), alarm.deviceId(), alarm.doorId(), alarm.ruleName(),
+        log.warn("Alarm type={} tenantId={} deviceId={} doorId={} ruleId={} rule={} occurredAt={} openings={} withinMinutes={}",
+                alarm.type(), alarm.tenantId(), alarm.deviceId(), alarm.doorId(), alarm.ruleId(), alarm.ruleName(),
                 alarm.occurredAt(), alarm.openings(), alarm.withinMinutes());
     }
 
