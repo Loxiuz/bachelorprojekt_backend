@@ -73,7 +73,7 @@ public class AuthService {
             throw new IllegalArgumentException("No permissions found for role " + user.getRole().getRoleName());
         }
 
-        return new UserPermissionsDTO(user.getRole().getRoleName(), username, permissions.stream().map(Permission::getPermissionName).toList(), user.getTenant().getId());
+        return new UserPermissionsDTO(user.getRole().getRoleName(), username, permissions.stream().map(Permission::getPermissionName).toList());
     }
 
     public Boolean register(LoginDTO loginDto) {

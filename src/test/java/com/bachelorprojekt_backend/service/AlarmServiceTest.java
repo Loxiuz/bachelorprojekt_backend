@@ -45,6 +45,7 @@ import static org.mockito.ArgumentMatchers.any;
 class AlarmServiceTest {
     @Mock ApplicationEventPublisher events;
     @Mock AlarmRepository alarmRepository;
+    @Mock TenantAccessService tenantAccessService;
     @InjectMocks AlarmService alarmService;
 
     private Alarm createAlarm(){
@@ -73,7 +74,7 @@ class AlarmServiceTest {
             var service = context.getBean(AlarmService.class);
             var transactions = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
             var alarm = new HighActivityAlarm(RuleType.HIGH_ACTIVITY, UUID.randomUUID(), UUID.randomUUID(),
-                                UUID.randomUUID(), UUID.randomUUID(), "High activity",
+                                UUID.randomUUID(), UUID.randomUUID(), "high_activity", "High activity",
                     Severity.HIGH, Instant.parse("2026-01-01T12:00:00Z"), 5, 10);
 
             transactions.executeWithoutResult(status -> {
@@ -100,8 +101,10 @@ class AlarmServiceTest {
     @Test
     void acknowledgeIsSetForAlarm() {
         Alarm alarm = createAlarm();
+        UUID tenantId = UUID.randomUUID();
 
-        when(alarmRepository.findById(alarm.getId())).thenReturn(Optional.of(alarm));
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+        when(alarmRepository.findByIdAndDevice_Door_Tenant_Id(alarm.getId(), tenantId)).thenReturn(Optional.of(alarm));
 
         alarmService.acknowledgeAlarm(alarm.getId());
 
@@ -112,7 +115,9 @@ class AlarmServiceTest {
     @Test
     void acknowledgeMissingAlarmThrowsNotFound() {
         UUID alarmId = UUID.randomUUID();
-        when(alarmRepository.findById(alarmId)).thenReturn(Optional.empty());
+        UUID tenantId = UUID.randomUUID();
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+        when(alarmRepository.findByIdAndDevice_Door_Tenant_Id(alarmId, tenantId)).thenReturn(Optional.empty());
 
         NotFoundException exception = assertThrows(NotFoundException.class,
                 () -> alarmService.acknowledgeAlarm(alarmId));
@@ -126,13 +131,19 @@ class AlarmServiceTest {
     static class TestConfig {
         @Bean
         AlarmService alarmService(ApplicationEventPublisher events,
-                                  AlarmRepository alarmRepository) {
-            return new AlarmService(events, alarmRepository);
+                                  AlarmRepository alarmRepository,
+                                  TenantAccessService tenantAccessService) {
+            return new AlarmService(events, alarmRepository, tenantAccessService);
         }
 
         @Bean
         AlarmRepository alarmRepository() {
             return mock(AlarmRepository.class);
+        }
+
+        @Bean
+        TenantAccessService tenantAccessService() {
+            return mock(TenantAccessService.class);
         }
 
         @Bean

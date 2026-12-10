@@ -12,6 +12,7 @@ public record LowBatteryAlarm(
         UUID deviceId,
         UUID doorId,
         UUID deviceEventId,
+        String ruleId,
         String ruleName,
         Severity severity,
         Instant occurredAt,

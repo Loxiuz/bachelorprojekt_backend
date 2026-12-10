@@ -19,10 +19,13 @@ import java.util.UUID;
 public class AlarmService {
     private final ApplicationEventPublisher events;
     private final AlarmRepository alarmRepository;
+    private final TenantAccessService tenantAccessService;
 
-    public AlarmService(ApplicationEventPublisher events, AlarmRepository alarmRepository) {
+    public AlarmService(ApplicationEventPublisher events, AlarmRepository alarmRepository,
+                        TenantAccessService tenantAccessService) {
         this.events = events;
         this.alarmRepository = alarmRepository;
+        this.tenantAccessService = tenantAccessService;
     }
 
     public <T> void send(T alarm) {
@@ -35,8 +38,8 @@ public class AlarmService {
 
     @TransactionalEventListener
     public void logCommittedAlarm(HighActivityAlarm alarm) {
-        log.warn("Alarm type={} tenantId={} deviceId={} doorId={} rule={} occurredAt={} openings={} withinMinutes={}",
-                alarm.type(), alarm.tenantId(), alarm.deviceId(), alarm.doorId(), alarm.ruleName(),
+        log.warn("Alarm type={} tenantId={} deviceId={} doorId={} ruleId={} rule={} occurredAt={} openings={} withinMinutes={}",
+                alarm.type(), alarm.tenantId(), alarm.deviceId(), alarm.doorId(), alarm.ruleId(), alarm.ruleName(),
                 alarm.occurredAt(), alarm.openings(), alarm.withinMinutes());
     }
 
@@ -53,7 +56,8 @@ public class AlarmService {
     }
 
     public void acknowledgeAlarm(UUID alarmId) throws NotFoundException {
-        Alarm alarm = alarmRepository.findById(alarmId).orElse(null);
+        UUID tenantId = tenantAccessService.getCurrentTenantId();
+        Alarm alarm = alarmRepository.findByIdAndDevice_Door_Tenant_Id(alarmId, tenantId).orElse(null);
         if(alarm == null ) {
             throw new NotFoundException("Alarm not found with id: " + alarmId);
         }

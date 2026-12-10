@@ -14,30 +14,35 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class ActivityService {
     private final AlarmRepository alarmRepository;
     private final DeviceEventRepository deviceEventRepository;
     private final DoorAddressFormatter doorAddressFormatter;
+    private final TenantAccessService tenantAccessService;
 
     public ActivityService(AlarmRepository alarmRepository,
                            DeviceEventRepository deviceEventRepository,
-                           DoorAddressFormatter doorAddressFormatter) {
+                           DoorAddressFormatter doorAddressFormatter,
+                           TenantAccessService tenantAccessService) {
         this.alarmRepository = alarmRepository;
         this.deviceEventRepository = deviceEventRepository;
         this.doorAddressFormatter = doorAddressFormatter;
+        this.tenantAccessService = tenantAccessService;
     }
 
     public List<ActivityListItemResponse> getActivities(String tab, String query) {
         ActivityTab activityTab = ActivityTab.from(tab);
         String normalizedQuery = normalize(query);
+        UUID tenantId = tenantAccessService.getCurrentTenantId();
 
         List<ActivityListItemResponse> items = switch (activityTab) {
-            case ALL -> allItems();
-            case EVENTS -> eventItems();
-            case ALARMS -> alarmItems();
-            case OPENINGS -> openingItems();
+            case ALL -> allItems(tenantId);
+            case EVENTS -> eventItems(tenantId);
+            case ALARMS -> alarmItems(tenantId);
+            case OPENINGS -> openingItems(tenantId);
         };
 
         return items.stream()
@@ -46,27 +51,28 @@ public class ActivityService {
                 .toList();
     }
 
-    private List<ActivityListItemResponse> allItems() {
+    private List<ActivityListItemResponse> allItems(UUID tenantId) {
         List<ActivityListItemResponse> items = new ArrayList<>();
-        items.addAll(alarmItems());
-        items.addAll(eventItems());
+        items.addAll(alarmItems(tenantId));
+        items.addAll(eventItems(tenantId));
         return items;
     }
 
-    private List<ActivityListItemResponse> alarmItems() {
-        return alarmRepository.findAllByOrderByCreatedAtDesc().stream()
+    private List<ActivityListItemResponse> alarmItems(UUID tenantId) {
+        return alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId).stream()
                 .map(this::toAlarmResponse)
                 .toList();
     }
 
-    private List<ActivityListItemResponse> eventItems() {
-        return deviceEventRepository.findAllByOrderByOccurredAtDesc().stream()
+    private List<ActivityListItemResponse> eventItems(UUID tenantId) {
+        return deviceEventRepository.findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(tenantId).stream()
                 .map(this::toEventResponse)
                 .toList();
     }
 
-    private List<ActivityListItemResponse> openingItems() {
-        return deviceEventRepository.findAllByEventTypeOrderByOccurredAtDesc(DeviceEventType.DOOR_OPENED).stream()
+    private List<ActivityListItemResponse> openingItems(UUID tenantId) {
+        return deviceEventRepository.findAllByEventTypeAndDevice_Door_Tenant_IdOrderByOccurredAtDesc(
+                        DeviceEventType.DOOR_OPENED, tenantId).stream()
                 .map(this::toEventResponse)
                 .toList();
     }
