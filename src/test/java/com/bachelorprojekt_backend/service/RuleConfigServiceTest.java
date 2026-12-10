@@ -22,7 +22,7 @@ class RuleConfigServiceTest {
     void returnsRulesArrayForValidTenantConfig() {
         TenantAlarmRuleConfig config = new TenantAlarmRuleConfig();
         config.setRuleConfig("""
-                {"rules":[{"RuleId":"high_activity_1","ruleType":"HIGH_ACTIVITY"},{"RuleId":"low_battery_1","ruleType":"LOW_BATTERY"}]}
+                {"rules":[{"ruleId":"high_activity_1","ruleType":"HIGH_ACTIVITY"},{"ruleId":"low_battery_1","ruleType":"LOW_BATTERY"}]}
                 """);
         when(configs.findById(tenantId)).thenReturn(Optional.of(config));
 

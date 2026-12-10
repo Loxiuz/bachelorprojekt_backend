@@ -90,7 +90,7 @@ class HighActivityPostgresTest {
             TenantAlarmRuleConfig config = new TenantAlarmRuleConfig();
             config.setTenant(tenant);
             config.setRuleConfig("""
-                    {"rules":[{"RuleId":"high_activity","ruleName":"High activity","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
+                    {"rules":[{"ruleId":"high_activity","name":"High activity","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                       "ruleCondition":{"openings":%d,"withinMinutes":10}}]}
                     """.formatted(threshold));
             entityManager.persist(config);
@@ -124,9 +124,10 @@ class HighActivityPostgresTest {
         assertTrue(appender.list.isEmpty());
 
         RuleConfigService ruleConfigService = new RuleConfigService(configs, objectMapper);
+        AlarmConfigService alarmConfigService = new AlarmConfigService(configs, objectMapper);
         RuleService recreatedRules = new RuleService(
                 new HighActivityRuleEvaluator(openings, ruleConfigService, alarmService),
-                new LowBatteryRuleEvaluator(ruleConfigService, alarmService));
+                new LowBatteryRuleEvaluator(ruleConfigService, alarmConfigService, alarmService));
         DeviceStatusService recreatedStatusService = new DeviceStatusService(
                 devices, readings, currentReadings, openings, recreatedRules);
         transactions.executeWithoutResult(status -> recreatedStatusService.saveDeviceStatus(
