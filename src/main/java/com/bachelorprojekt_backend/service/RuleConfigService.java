@@ -54,7 +54,7 @@ public class RuleConfigService {
     }
 
     public String ruleId(JsonNode rule) {
-        String id = rule.path("RuleId").asString();
+        String id = rule.path("ruleId").asString();
         if (id != null && !id.isBlank()) {
             return id;
         }

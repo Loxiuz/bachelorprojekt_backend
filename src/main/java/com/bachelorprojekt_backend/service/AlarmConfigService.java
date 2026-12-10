@@ -1,7 +1,9 @@
 package com.bachelorprojekt_backend.service;
 
+import com.bachelorprojekt_backend.model.AlarmConfig;
 import com.bachelorprojekt_backend.model.TenantAlarmRuleConfig;
 import com.bachelorprojekt_backend.repository.TenantAlarmRuleConfigRepository;
+import com.bachelorprojekt_backend.types.Severity;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
@@ -10,9 +12,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Function;
 
 @Slf4j
 @Service
@@ -25,17 +25,27 @@ public class AlarmConfigService {
         this.objectMapper = objectMapper;
     }
 
-    public <A> List<A> getAlarmsConfig(UUID tenantId, Function<JsonNode, Optional<A>> mapper) {
+    public List<AlarmConfig> getAlarmsConfig(UUID tenantId) {
         JsonNode alarms = getAlarmsArray(tenantId);
         if (alarms == null) {
             return List.of();
         }
 
-        List<A> result = new ArrayList<>();
+        List<AlarmConfig> result = new ArrayList<>();
         for (JsonNode alarm : alarms) {
-            mapper.apply(alarm).ifPresent(result::add);
+            result.add(toAlarmConfig(alarm));
         }
         return result;
+    }
+
+    private AlarmConfig toAlarmConfig(JsonNode alarm) {
+        String ruleId = alarm.get("ruleId").asString();
+        String severity = alarm.get("severity").asString();
+        List<String> notificationTypes = new ArrayList<>();
+        for (JsonNode notificationType : alarm.get("notificationTypes")) {
+            notificationTypes.add(notificationType.asString());
+        }
+        return new AlarmConfig(ruleId, Severity.valueOf(severity), notificationTypes);
     }
 
     public JsonNode getAlarmsArray(UUID tenantId) {

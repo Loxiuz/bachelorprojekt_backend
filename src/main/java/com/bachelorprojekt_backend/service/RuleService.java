@@ -41,15 +41,15 @@ public class RuleService {
         lowBatteryRuleEvaluator.evaluate(event, currentState);
     }
 
-    public void evaluateDoorOpenTooLongRule(DeviceEvent event){
-        //TODO: Burde blive implementeret, men er ikke prioriteret
-    }
-
-    public void evaluateDeviceOfflineRule(DeviceEvent event) {
-        //TODO: Burde blive implementeret, men er ikke prioriteret
-    }
-
-    public void evaluateDeviceErrorRule(DeviceEvent event) {
-        //TODO: Burde blive implementeret, men er ikke prioriteret
-    }
+//    public void evaluateDoorOpenTooLongRule(DeviceEvent event){
+//        //TODO: Burde blive implementeret, men er ikke prioriteret
+//    }
+//
+//    public void evaluateDeviceOfflineRule(DeviceEvent event) {
+//        //TODO: Burde blive implementeret, men er ikke prioriteret
+//    }
+//
+//    public void evaluateDeviceErrorRule(DeviceEvent event) {
+//        //TODO: Burde blive implementeret, men er ikke prioriteret
+//    }
 }

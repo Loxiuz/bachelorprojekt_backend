@@ -9,7 +9,7 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
     (uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'), '{
       "rules": [
         {
-          "RuleId": "high_activity_1",
+          "ruleId": "high_activity_1",
           "name": "Høj aktivitet",
           "ruleType": "HIGH_ACTIVITY",
           "deviceType": "DIGITAL_DOOR",
@@ -19,7 +19,7 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
           }
         },
         {
-          "RuleId": "low_battery_1",
+          "ruleId": "low_battery_1",
           "name": "Lavt batteri",
           "ruleType": "LOW_BATTERY",
           "deviceType": "DIGITAL_DOOR",
@@ -31,13 +31,13 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
     }', '{
       "alarms": [
         {
-          "RuleId": "high_activity_1",
+          "ruleId": "high_activity_1",
           "severity": "MEDIUM",
           "notificationTypes": ["EMAIL"]
         },
         {
-          "RuleId": "low_battery_1",
-          "severity": "MEDIUM",
+          "ruleId": "low_battery_1",
+          "severity": "HIGH",
           "notificationTypes": ["EMAIL"]
         }
       ]
@@ -47,7 +47,7 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
      '{
       "rules": [
        {
-         "RuleId": "high_activity_2",
+         "ruleId": "high_activity_2",
          "name": "Høj aktivitet aften",
          "ruleType": "HIGH_ACTIVITY",
          "deviceType": "DIGITAL_DOOR",
@@ -57,7 +57,7 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
          }
        },
        {
-         "RuleId": "low_battery_2",
+         "ruleId": "low_battery_2",
          "name": "Lavt batteri kritisk",
          "ruleType": "LOW_BATTERY",
          "deviceType": "DIGITAL_DOOR",
@@ -69,12 +69,12 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
 }', '{
       "alarms": [
         {
-          "RuleId": "high_activity_2",
+          "ruleId": "high_activity_2",
           "severity": "HIGH",
           "notificationTypes": ["EMAIL"]
         },
         {
-          "RuleId": "low_battery_2",
+          "ruleId": "low_battery_2",
           "severity": "MEDIUM",
           "notificationTypes": ["EMAIL"]
         }
@@ -84,7 +84,7 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
      '{
       "rules": [
        {
-         "RuleId": "high_activity_3",
+         "ruleId": "high_activity_3",
          "name": "Høj aktivitet lager",
          "ruleType": "HIGH_ACTIVITY",
          "deviceType": "DIGITAL_DOOR",
@@ -94,7 +94,7 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
          }
        },
        {
-         "RuleId": "low_battery_3",
+         "ruleId": "low_battery_3",
          "name": "Lavt batteri tidlig varsling",
          "ruleType": "LOW_BATTERY",
          "deviceType": "DIGITAL_DOOR",
@@ -105,12 +105,12 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
      ]}', '{
       "alarms": [
         {
-          "RuleId": "high_activity_3",
+          "ruleId": "high_activity_3",
           "severity": "HIGH",
           "notificationTypes": ["EMAIL"]
         },
         {
-          "RuleId": "low_battery_3",
+          "ruleId": "low_battery_3",
           "severity": "MEDIUM",
           "notificationTypes": ["EMAIL"]
         }
