@@ -38,7 +38,7 @@ public class LowBatteryRuleEvaluator {
         for (LowBatteryRule rule : getRulesConfig(tenantId, device.getDeviceType())) {
             int batteryLevel = currentState.getBatteryLevel();
             if (batteryLevel <= rule.minimumLevel()) {
-                for(AlarmConfig alarmConfig : getAlarmsConfig(tenantId)) {
+                for(AlarmConfig alarmConfig : alarmConfigService.getAlarmsConfig(tenantId)) {
                     if (alarmConfig.getRuleId().equals(rule.ruleId())) {
                         LowBatteryAlarm alarm = new LowBatteryAlarm(
                                 RuleType.LOW_BATTERY, tenantId, device.getId(),
@@ -47,7 +47,7 @@ public class LowBatteryRuleEvaluator {
                         var savedAlarm = alarmService.saveAlarm(event, alarm);
                         log.info("Rule type of alarm to be saved: {}", savedAlarm.getType()); // Log for testing purposes
                         alarmService.send(alarm);
-                        alarmService.publishCreated(savedAlarm.getId());
+                        alarmService.publishNotificationRequested(savedAlarm.getId(), alarm);
                     }
                 }
             }
@@ -56,10 +56,6 @@ public class LowBatteryRuleEvaluator {
 
     public List<LowBatteryRule> getRulesConfig(UUID tenantId, DeviceType deviceType) {
         return ruleConfigService.getRulesConfig(tenantId, deviceType, RuleType.LOW_BATTERY, this::toLowBatteryRule);
-    }
-
-    public List<AlarmConfig> getAlarmsConfig(UUID tenantId) {
-        return alarmConfigService.getAlarmsConfig(tenantId);
     }
 
     private Optional<LowBatteryRule> toLowBatteryRule(JsonNode rule) {

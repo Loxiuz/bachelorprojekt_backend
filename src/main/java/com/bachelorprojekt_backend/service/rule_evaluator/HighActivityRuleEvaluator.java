@@ -1,10 +1,12 @@
 package com.bachelorprojekt_backend.service.rule_evaluator;
 
 import com.bachelorprojekt_backend.alarm.HighActivityAlarm;
+import com.bachelorprojekt_backend.model.AlarmConfig;
 import com.bachelorprojekt_backend.model.Device;
 import com.bachelorprojekt_backend.model.DeviceEvent;
 import com.bachelorprojekt_backend.repository.DeviceEventRepository;
 import com.bachelorprojekt_backend.rule.HighActivityRule;
+import com.bachelorprojekt_backend.service.AlarmConfigService;
 import com.bachelorprojekt_backend.service.AlarmService;
 import com.bachelorprojekt_backend.service.RuleConfigService;
 import com.bachelorprojekt_backend.types.DeviceEventType;
@@ -26,14 +28,17 @@ import java.util.UUID;
 public class HighActivityRuleEvaluator {
     private final DeviceEventRepository deviceEventRepository;
     private final RuleConfigService ruleConfigService;
+    private final AlarmConfigService alarmConfigService;
     private final AlarmService alarmService;
 
     public HighActivityRuleEvaluator(DeviceEventRepository deviceEventRepository,
                                      RuleConfigService ruleConfigService,
+                                     AlarmConfigService alarmConfigService,
                                      AlarmService alarmService) {
         this.deviceEventRepository = deviceEventRepository;
         this.ruleConfigService = ruleConfigService;
         this.alarmService = alarmService;
+        this.alarmConfigService = alarmConfigService;
     }
 
     public void evaluate(DeviceEvent event) {
@@ -45,13 +50,17 @@ public class HighActivityRuleEvaluator {
             long openings = deviceEventRepository.countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(
                     device.getId(), DeviceEventType.DOOR_OPENED, start, openedAt);
             if (openings == rule.openings()) {
-                HighActivityAlarm alarm = new HighActivityAlarm(
-                        RuleType.HIGH_ACTIVITY, tenantId, device.getId(),
-                        device.getDoor().getId(), event.getId(), rule.ruleId(), rule.name(), Severity.HIGH, openedAt, openings, rule.withinMinutes());
-                var savedAlarm = alarmService.saveAlarm(event, alarm);
-                log.info("Rule type of alarm to be saved: {}", savedAlarm.getType()); // Log for testing purposes
-                alarmService.send(alarm);
-                alarmService.publishCreated(savedAlarm.getId());
+                for(AlarmConfig alarmConfig : alarmConfigService.getAlarmsConfig(tenantId)) {
+                    if (alarmConfig.getRuleId().equals(rule.ruleId())) {
+                        HighActivityAlarm alarm = new HighActivityAlarm(
+                                RuleType.HIGH_ACTIVITY, tenantId, device.getId(),
+                                device.getDoor().getId(), event.getId(), rule.ruleId(), rule.name(), alarmConfig.getSeverity(), openedAt, openings, rule.withinMinutes());
+                        var savedAlarm = alarmService.saveAlarm(event, alarm);
+                        log.info("Rule type of alarm to be saved: {}", savedAlarm.getType()); // Log for testing purposes
+                        alarmService.send(alarm);
+                        alarmService.publishNotificationRequested(savedAlarm.getId(), alarm);
+                    }
+                }
             }
         }
     }
