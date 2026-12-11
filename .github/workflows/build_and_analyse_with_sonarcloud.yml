@@ -32,18 +32,13 @@ jobs:
         with:
           java-version: 25
           distribution: 'zulu' # Alternative distribution options are available.
+          cache: maven
       - name: Cache SonarQube packages
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.sonar/cache
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
-      - name: Cache Maven packages
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.m2
-          key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2
       - name: Build and analyze
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -56,4 +51,16 @@ jobs:
           TEST_POSTGRES_PASSWORD: testpassword
           JWT_SECRET: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
           JWT_EXPIRATION_MS: 3600000
-        run: mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=Loxiuz_bachelorprojekt_backend -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+        run: |
+          for i in 1 2 3; do
+            mvn -B -ntp \
+              -Dmaven.wagon.http.retryHandler.count=5 \
+              verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.0.0.4389:sonar \
+              -Dsonar.projectKey=Loxiuz_bachelorprojekt_backend \
+              -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml && break
+            if [ "$i" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Maven Central request throttled, retrying in 20s..."
+            sleep 20
+          done
