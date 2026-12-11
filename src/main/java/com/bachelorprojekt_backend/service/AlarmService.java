@@ -1,7 +1,6 @@
 package com.bachelorprojekt_backend.service;
 
 import com.bachelorprojekt_backend.alarm.AlarmScenario;
-import com.bachelorprojekt_backend.alarm.HighActivityAlarm;
 import com.bachelorprojekt_backend.alarm.AlarmNotificationRequested;
 import com.bachelorprojekt_backend.exception_handler.NotFoundException;
 import com.bachelorprojekt_backend.model.Alarm;

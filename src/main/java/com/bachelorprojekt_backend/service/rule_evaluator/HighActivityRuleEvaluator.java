@@ -12,7 +12,6 @@ import com.bachelorprojekt_backend.service.RuleConfigService;
 import com.bachelorprojekt_backend.types.DeviceEventType;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.RuleType;
-import com.bachelorprojekt_backend.types.Severity;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;

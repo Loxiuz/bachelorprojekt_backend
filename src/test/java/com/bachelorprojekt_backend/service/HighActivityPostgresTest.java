@@ -18,6 +18,7 @@ import com.bachelorprojekt_backend.service.rule_evaluator.HighActivityRuleEvalua
 import com.bachelorprojekt_backend.service.rule_evaluator.LowBatteryRuleEvaluator;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.DeviceEventType;
+import org.jspecify.annotations.NonNull;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
@@ -93,6 +94,9 @@ class HighActivityPostgresTest {
                     {"rules":[{"ruleId":"high_activity","name":"High activity","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                       "ruleCondition":{"openings":%d,"withinMinutes":10}}]}
                     """.formatted(threshold));
+            config.setAlarmConfig("""
+                    {"alarms":[{"ruleId":"high_activity","severity":"HIGH","notificationTypes":["EMAIL"]}]}
+                    """);
             entityManager.persist(config);
         });
         return deviceId;
@@ -123,13 +127,7 @@ class HighActivityPostgresTest {
         });
         assertTrue(appender.list.isEmpty());
 
-        RuleConfigService ruleConfigService = new RuleConfigService(configs, objectMapper);
-        AlarmConfigService alarmConfigService = new AlarmConfigService(configs, objectMapper);
-        RuleService recreatedRules = new RuleService(
-                new HighActivityRuleEvaluator(openings, ruleConfigService, alarmService),
-                new LowBatteryRuleEvaluator(ruleConfigService, alarmConfigService, alarmService));
-        DeviceStatusService recreatedStatusService = new DeviceStatusService(
-                devices, readings, currentReadings, openings, recreatedRules);
+        DeviceStatusService recreatedStatusService = getRecreatedStatusService();
         transactions.executeWithoutResult(status -> recreatedStatusService.saveDeviceStatus(
                 new DigitalDoorStatusDTO(base.plusSeconds(241), 75, true, true, true), device));
         assertEquals(1, appender.list.size());
@@ -147,6 +145,16 @@ class HighActivityPostgresTest {
                 device, DeviceEventType.DOOR_OPENED, base, base.plusSeconds(662)));
         assertEquals(1, openings.countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(
                 other, DeviceEventType.DOOR_OPENED, base, base.plusSeconds(662)));
+    }
+
+    private @NonNull DeviceStatusService getRecreatedStatusService() {
+        RuleConfigService ruleConfigService = new RuleConfigService(configs, objectMapper);
+        AlarmConfigService alarmConfigService = new AlarmConfigService(configs, objectMapper);
+        RuleService recreatedRules = new RuleService(
+                new HighActivityRuleEvaluator(openings, ruleConfigService, alarmConfigService, alarmService),
+                new LowBatteryRuleEvaluator(ruleConfigService, alarmConfigService, alarmService));
+        return new DeviceStatusService(
+                devices, readings, currentReadings, openings, recreatedRules);
     }
 
     @Test

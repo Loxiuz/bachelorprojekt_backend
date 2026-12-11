@@ -26,6 +26,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class RuleServiceTest {
+    private static final String HIGH_ACTIVITY_ALARM_CONFIG = """
+            {"alarms":[
+              {"ruleId":"high_activity_1","severity":"HIGH","notificationTypes":["EMAIL"]}
+            ]}
+            """;
     private final TenantAlarmRuleConfigRepository configs = mock(TenantAlarmRuleConfigRepository.class);
     private final DeviceEventRepository openings = mock(DeviceEventRepository.class);
     private final AlarmService alarmService = mock(AlarmService.class);
@@ -134,7 +139,7 @@ class RuleServiceTest {
 
     @Test
     void evaluatesTenantAndDeviceSpecificRollingWindowAndThreshold() {
-        config(tenantId, CONFIG);
+        config(tenantId, CONFIG, HIGH_ACTIVITY_ALARM_CONFIG);
         Device device = device(tenantId);
         when(openings.countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(
                 deviceId, DeviceEventType.DOOR_OPENED, now.minusSeconds(600), now)).thenReturn(3L, 4L, 5L, 6L);
@@ -162,7 +167,7 @@ class RuleServiceTest {
         assertEquals(5, captured.getValue().openings());
         assertEquals(10, captured.getValue().withinMinutes());
         verify(alarmService).publishNotificationRequested(any(UUID.class), any());
-        verify(configs, times(8)).findById(tenantId);
+        verify(configs, times(9)).findById(tenantId);
         verify(openings, times(4)).countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(
                 deviceId, DeviceEventType.DOOR_OPENED, now.minusSeconds(600), now);
     }
@@ -170,13 +175,18 @@ class RuleServiceTest {
     @Test
     void tenantRulesAndDifferentThresholdsAreEvaluatedSeparately() {
         UUID otherTenant = UUID.randomUUID();
-        config(tenantId, CONFIG);
+        config(tenantId, CONFIG, HIGH_ACTIVITY_ALARM_CONFIG);
         config(otherTenant, """
                 {"rules":[
                   {"ruleId":"two","name":"Two","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"openings":2,"withinMinutes":3}},
                   {"ruleId":"three","name":"Three","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"openings":3,"withinMinutes":4}}
+                ]}
+                """, """
+                {"alarms":[
+                  {"ruleId":"two","severity":"HIGH","notificationTypes":["EMAIL"]},
+                  {"ruleId":"three","severity":"HIGH","notificationTypes":["EMAIL"]}
                 ]}
                 """);
         when(openings.countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(

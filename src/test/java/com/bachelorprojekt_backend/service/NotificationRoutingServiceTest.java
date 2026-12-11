@@ -74,10 +74,11 @@ class NotificationRoutingServiceTest {
 
     @Test
     void doesNotPublishWhenEmailNotificationTypeIsNotConfigured() {
+        UUID alarmId = UUID.randomUUID();
         UUID tenantId = UUID.randomUUID();
         AlarmNotificationRequested event = new AlarmNotificationRequested(
+                alarmId,
                 tenantId,
-                UUID.randomUUID(),
                 UUID.randomUUID(),
                 "low_battery_1",
                 "Low battery",
