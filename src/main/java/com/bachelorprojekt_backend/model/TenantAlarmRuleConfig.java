@@ -22,10 +22,6 @@ import java.util.UUID;
 @Table(name = "tenant_configs")
 public class TenantAlarmRuleConfig {
 
-    public TenantAlarmRuleConfig(UUID tenantId) {
-        this.tenantId = tenantId;
-    }
-
     @Id
     @Column(name = "tenant_id")
     private UUID tenantId;
