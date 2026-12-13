@@ -17,7 +17,7 @@ public class AlarmController {
     }
 
     @PostMapping("/{alarmId}/acknowledge")
-    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TENANT_USER', 'TENANT_ADMIN')")
     public void acknowledgeAlarm(@PathVariable UUID alarmId) {
 
         alarmService.acknowledgeAlarm(alarmId);

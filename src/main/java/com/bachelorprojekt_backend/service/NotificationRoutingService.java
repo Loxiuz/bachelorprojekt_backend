@@ -6,7 +6,6 @@ import com.bachelorprojekt_backend.model.AlarmConfig;
 import com.bachelorprojekt_backend.model.User;
 import com.bachelorprojekt_backend.notification.EmailNotificationMessage;
 import com.bachelorprojekt_backend.repository.UserRepository;
-import com.bachelorprojekt_backend.types.NotificationType;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -42,10 +41,11 @@ public class NotificationRoutingService {
             return;
         }
 
-        if (containsEmailNotificationType(alarmConfig.get())) {
-            sendEmailNotification(notificationRequested);
+        switch (alarmConfig.get().getNotificationTypes().stream().findFirst().orElse(null)) {
+            case EMAIL -> sendEmailNotification(notificationRequested);
+            case null -> log.info("No notification type configured for tenantId={} ruleId={}", notificationRequested.tenantId(), notificationRequested.ruleId());
+            default -> log.warn("Unsupported notification type for tenantId={} ruleId={}", notificationRequested.tenantId(), notificationRequested.ruleId());
         }
-
     }
 
     private void sendEmailNotification(AlarmNotificationRequested notificationRequested) {
@@ -74,18 +74,5 @@ public class NotificationRoutingService {
                 recipients
         );
         rabbitTemplate.convertAndSend(RabbitMqConfig.NOTIFICATION_EXCHANGE, RabbitMqConfig.EMAIL_ROUTING_KEY, message);
-    }
-
-    private boolean containsEmailNotificationType(AlarmConfig alarmConfig) {
-        for (String type : alarmConfig.getNotificationTypes()) {
-            try {
-                if (NotificationType.valueOf(type) == NotificationType.EMAIL) {
-                    return true;
-                }
-            } catch (IllegalArgumentException ex) {
-                log.warn("Unsupported notification type '{}' for ruleId={}", type, alarmConfig.getRuleId());
-            }
-        }
-        return false;
     }
 }

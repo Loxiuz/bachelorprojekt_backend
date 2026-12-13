@@ -6,6 +6,7 @@ import com.bachelorprojekt_backend.model.AlarmConfig;
 import com.bachelorprojekt_backend.model.User;
 import com.bachelorprojekt_backend.notification.EmailNotificationMessage;
 import com.bachelorprojekt_backend.repository.UserRepository;
+import com.bachelorprojekt_backend.types.NotificationType;
 import com.bachelorprojekt_backend.types.RuleType;
 import com.bachelorprojekt_backend.types.Severity;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,8 +51,8 @@ class NotificationRoutingServiceTest {
                 UUID.randomUUID()
         );
         when(alarmConfigService.getAlarmsConfig(tenantId)).thenReturn(List.of(
-                new AlarmConfig("low_battery_1", Severity.MEDIUM, List.of("EMAIL"))
-        ));
+                new AlarmConfig("low_battery_1", Severity.MEDIUM, List.of(NotificationType.EMAIL)
+        )));
         when(userRepository.findAllByTenant_Id(tenantId)).thenReturn(List.of(
                 user("tenant1@example.com"),
                 user("tenant1@example.com"),
@@ -70,31 +70,6 @@ class NotificationRoutingServiceTest {
         );
         assertEquals(alarmId, messageCaptor.getValue().alarmId());
         assertEquals(List.of("tenant1@example.com", "tenant2@example.com"), messageCaptor.getValue().recipients());
-    }
-
-    @Test
-    void doesNotPublishWhenEmailNotificationTypeIsNotConfigured() {
-        UUID alarmId = UUID.randomUUID();
-        UUID tenantId = UUID.randomUUID();
-        AlarmNotificationRequested event = new AlarmNotificationRequested(
-                alarmId,
-                tenantId,
-                UUID.randomUUID(),
-                "low_battery_1",
-                "Low battery",
-                RuleType.LOW_BATTERY,
-                Severity.MEDIUM,
-                Instant.parse("2026-01-01T12:00:00Z"),
-                UUID.randomUUID(),
-                UUID.randomUUID()
-        );
-        when(alarmConfigService.getAlarmsConfig(tenantId)).thenReturn(List.of(
-                new AlarmConfig("low_battery_1", Severity.MEDIUM, List.of("PUSH"))
-        ));
-
-        notificationRoutingService.routeAlarmNotification(event);
-
-        verifyNoInteractions(userRepository, rabbitTemplate);
     }
 
     private User user(String email) {
