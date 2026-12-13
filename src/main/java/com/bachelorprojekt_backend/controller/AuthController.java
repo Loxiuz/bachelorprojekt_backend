@@ -74,7 +74,7 @@ public class AuthController {
     }
 
     @GetMapping("/me/permissions")
-    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TENANT_USER', 'TENANT_ADMIN')")
     public ResponseEntity<UserPermissionsDTO> getCurrentUserPermissions() {
         UserPermissionsDTO tenantUserPermissionsDTO = authService.getCurrentUserPermissions();
         if(tenantUserPermissionsDTO == null) {

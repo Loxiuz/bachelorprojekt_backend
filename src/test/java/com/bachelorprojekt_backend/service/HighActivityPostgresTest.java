@@ -54,6 +54,7 @@ class HighActivityPostgresTest {
     @Autowired private AlarmService alarmService;
     @Autowired private EntityManager entityManager;
     @Autowired private TransactionTemplate transactions;
+    @Autowired private TenantAccessService tenantAccessService;
     private final Instant base = Instant.parse("2026-01-01T12:00:00Z");
     private final Logger logger = (Logger) LoggerFactory.getLogger(HighActivityPostgresTest.class);
     private final Logger alarmLogger = (Logger) LoggerFactory.getLogger(AlarmService.class);
@@ -149,7 +150,7 @@ class HighActivityPostgresTest {
 
     private @NonNull DeviceStatusService getRecreatedStatusService() {
         RuleConfigService ruleConfigService = new RuleConfigService(configs, objectMapper);
-        AlarmConfigService alarmConfigService = new AlarmConfigService(configs, objectMapper);
+        AlarmConfigService alarmConfigService = new AlarmConfigService(configs, objectMapper, tenantAccessService);
         RuleService recreatedRules = new RuleService(
                 new HighActivityRuleEvaluator(openings, ruleConfigService, alarmConfigService, alarmService),
                 new LowBatteryRuleEvaluator(ruleConfigService, alarmConfigService, alarmService));

@@ -21,7 +21,7 @@ public class ActivityController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TENANT_USER', 'TENANT_ADMIN')")
     public ResponseEntity<List<ActivityListItemResponse>> getActivities(
             @RequestParam(required = false, defaultValue = "all") String tab,
             @RequestParam(required = false) String q

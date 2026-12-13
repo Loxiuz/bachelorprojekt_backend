@@ -21,6 +21,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @Table(name = "tenant_configs")
 public class TenantAlarmRuleConfig {
+
     @Id
     @Column(name = "tenant_id")
     private UUID tenantId;

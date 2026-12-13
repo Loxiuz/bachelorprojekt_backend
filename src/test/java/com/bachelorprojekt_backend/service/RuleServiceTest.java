@@ -36,7 +36,8 @@ class RuleServiceTest {
     private final AlarmService alarmService = mock(AlarmService.class);
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
     private final RuleConfigService ruleConfigs = new RuleConfigService(configs, objectMapper);
-    private final AlarmConfigService alarmConfigs = new AlarmConfigService(configs, objectMapper);
+    private final TenantAccessService tenantAccessService = mock(TenantAccessService.class);
+    private final AlarmConfigService alarmConfigs = new AlarmConfigService(configs, objectMapper, tenantAccessService);
     private final HighActivityRuleEvaluator highActivityEv = new HighActivityRuleEvaluator(openings, ruleConfigs, alarmConfigs, alarmService);
     private final LowBatteryRuleEvaluator lowBatteryEv = new LowBatteryRuleEvaluator(ruleConfigs, alarmConfigs, alarmService);
     private final RuleService rules = new RuleService(highActivityEv, lowBatteryEv);
