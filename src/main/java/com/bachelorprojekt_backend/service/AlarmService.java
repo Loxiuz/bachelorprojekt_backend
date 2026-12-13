@@ -1,8 +1,7 @@
 package com.bachelorprojekt_backend.service;
 
-import com.bachelorprojekt_backend.alarm.AlarmCreated;
 import com.bachelorprojekt_backend.alarm.AlarmScenario;
-import com.bachelorprojekt_backend.alarm.HighActivityAlarm;
+import com.bachelorprojekt_backend.alarm.AlarmNotificationRequested;
 import com.bachelorprojekt_backend.exception_handler.NotFoundException;
 import com.bachelorprojekt_backend.model.Alarm;
 import com.bachelorprojekt_backend.model.DeviceEvent;
@@ -32,15 +31,26 @@ public class AlarmService {
         events.publishEvent(alarm);
     }
 
-    public void publishCreated(UUID alarmId) {
-        events.publishEvent(new AlarmCreated(alarmId));
+    public void publishNotificationRequested(UUID alarmId, AlarmScenario alarmScenario) {
+        events.publishEvent(new AlarmNotificationRequested(
+                alarmId,
+                alarmScenario.tenantId(),
+                alarmScenario.deviceEventId(),
+                alarmScenario.ruleId(),
+                alarmScenario.ruleName(),
+                alarmScenario.ruleType(),
+                alarmScenario.alarmSeverity(),
+                alarmScenario.occurredAt(),
+                alarmScenario.deviceId(),
+                alarmScenario.doorId()
+        ));
     }
 
     @TransactionalEventListener
-    public void logCommittedAlarm(HighActivityAlarm alarm) {
-        log.warn("Alarm type={} tenantId={} deviceId={} doorId={} ruleId={} rule={} occurredAt={} openings={} withinMinutes={}",
-                alarm.type(), alarm.tenantId(), alarm.deviceId(), alarm.doorId(), alarm.ruleId(), alarm.ruleName(),
-                alarm.occurredAt(), alarm.openings(), alarm.withinMinutes());
+    public void logCommittedAlarm(AlarmScenario alarm) {
+        log.warn("tenantId={} deviceId={} doorId={} ruleId={} rule={} occurredAt={}",
+                alarm.tenantId(), alarm.deviceId(), alarm.doorId(), alarm.ruleId(), alarm.ruleName(),
+                alarm.occurredAt());
     }
 
     public Alarm saveAlarm(DeviceEvent deviceEvent, AlarmScenario alarmScenario) {

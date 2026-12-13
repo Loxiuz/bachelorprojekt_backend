@@ -26,14 +26,19 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class RuleServiceTest {
+    private static final String HIGH_ACTIVITY_ALARM_CONFIG = """
+            {"alarms":[
+              {"ruleId":"high_activity_1","severity":"HIGH","notificationTypes":["EMAIL"]}
+            ]}
+            """;
     private final TenantAlarmRuleConfigRepository configs = mock(TenantAlarmRuleConfigRepository.class);
     private final DeviceEventRepository openings = mock(DeviceEventRepository.class);
-    private final AlarmService alarms = mock(AlarmService.class);
+    private final AlarmService alarmService = mock(AlarmService.class);
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
     private final RuleConfigService ruleConfigs = new RuleConfigService(configs, objectMapper);
     private final AlarmConfigService alarmConfigs = new AlarmConfigService(configs, objectMapper);
-    private final HighActivityRuleEvaluator highActivityEv = new HighActivityRuleEvaluator(openings, ruleConfigs, alarms);
-    private final LowBatteryRuleEvaluator lowBatteryEv = new LowBatteryRuleEvaluator(ruleConfigs, alarmConfigs, alarms);
+    private final HighActivityRuleEvaluator highActivityEv = new HighActivityRuleEvaluator(openings, ruleConfigs, alarmConfigs, alarmService);
+    private final LowBatteryRuleEvaluator lowBatteryEv = new LowBatteryRuleEvaluator(ruleConfigs, alarmConfigs, alarmService);
     private final RuleService rules = new RuleService(highActivityEv, lowBatteryEv);
     private final UUID tenantId = UUID.randomUUID();
     private final UUID deviceId = UUID.randomUUID();
@@ -129,16 +134,16 @@ class RuleServiceTest {
         rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
         config(tenantId, "{\"rules\":{}}");
         rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
-        verifyNoInteractions(openings, alarms);
+        verifyNoInteractions(openings, alarmService);
     }
 
     @Test
     void evaluatesTenantAndDeviceSpecificRollingWindowAndThreshold() {
-        config(tenantId, CONFIG);
+        config(tenantId, CONFIG, HIGH_ACTIVITY_ALARM_CONFIG);
         Device device = device(tenantId);
         when(openings.countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(
                 deviceId, DeviceEventType.DOOR_OPENED, now.minusSeconds(600), now)).thenReturn(3L, 4L, 5L, 6L);
-        when(alarms.saveAlarm(any(), any())).thenAnswer(invocation -> {
+        when(alarmService.saveAlarm(any(), any())).thenAnswer(invocation -> {
             var alarm = new Alarm();
             alarm.setId(UUID.randomUUID());
             return alarm;
@@ -150,7 +155,7 @@ class RuleServiceTest {
         rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
 
         var captured = org.mockito.ArgumentCaptor.forClass(HighActivityAlarm.class);
-        verify(alarms).send(captured.capture());
+        verify(alarmService).send(captured.capture());
         assertEquals(RuleType.HIGH_ACTIVITY, captured.getValue().type());
         assertEquals(tenantId, captured.getValue().tenantId());
         assertEquals(deviceId, captured.getValue().deviceId());
@@ -161,8 +166,8 @@ class RuleServiceTest {
         assertEquals(Severity.HIGH, captured.getValue().severity());
         assertEquals(5, captured.getValue().openings());
         assertEquals(10, captured.getValue().withinMinutes());
-        verify(alarms).publishCreated(any(UUID.class));
-        verify(configs, times(8)).findById(tenantId);
+        verify(alarmService).publishNotificationRequested(any(UUID.class), any());
+        verify(configs, times(9)).findById(tenantId);
         verify(openings, times(4)).countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(
                 deviceId, DeviceEventType.DOOR_OPENED, now.minusSeconds(600), now);
     }
@@ -170,13 +175,18 @@ class RuleServiceTest {
     @Test
     void tenantRulesAndDifferentThresholdsAreEvaluatedSeparately() {
         UUID otherTenant = UUID.randomUUID();
-        config(tenantId, CONFIG);
+        config(tenantId, CONFIG, HIGH_ACTIVITY_ALARM_CONFIG);
         config(otherTenant, """
                 {"rules":[
                   {"ruleId":"two","name":"Two","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"openings":2,"withinMinutes":3}},
                   {"ruleId":"three","name":"Three","ruleType":"HIGH_ACTIVITY","deviceType":"DIGITAL_DOOR",
                    "ruleCondition":{"openings":3,"withinMinutes":4}}
+                ]}
+                """, """
+                {"alarms":[
+                  {"ruleId":"two","severity":"HIGH","notificationTypes":["EMAIL"]},
+                  {"ruleId":"three","severity":"HIGH","notificationTypes":["EMAIL"]}
                 ]}
                 """);
         when(openings.countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(
@@ -185,7 +195,7 @@ class RuleServiceTest {
         when(openings.countByDeviceIdAndEventTypeAndOccurredAtAfterAndOccurredAtLessThanEqual(
                 deviceId, DeviceEventType.DOOR_OPENED, now.minusSeconds(240), now))
                 .thenReturn(3L);
-        when(alarms.saveAlarm(any(), any())).thenAnswer(invocation -> {
+        when(alarmService.saveAlarm(any(), any())).thenAnswer(invocation -> {
             var alarm = new Alarm();
             alarm.setId(UUID.randomUUID());
             return alarm;
@@ -193,11 +203,11 @@ class RuleServiceTest {
 
         rules.evaluateEventAndState(event(device(otherTenant), DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
         var captured = org.mockito.ArgumentCaptor.forClass(HighActivityAlarm.class);
-        verify(alarms, times(2)).send(captured.capture());
+        verify(alarmService, times(2)).send(captured.capture());
         assertEquals(List.of("two", "three"), captured.getAllValues().stream().map(HighActivityAlarm::ruleId).toList());
         assertEquals(List.of("Two", "Three"), captured.getAllValues().stream().map(HighActivityAlarm::ruleName).toList());
         assertTrue(captured.getAllValues().stream().allMatch(alarm -> otherTenant.equals(alarm.tenantId())));
-        verify(alarms, times(2)).publishCreated(any(UUID.class));
+        verify(alarmService, times(2)).publishNotificationRequested(any(UUID.class), any());
         verify(configs, never()).findById(tenantId);
     }
 
@@ -206,7 +216,7 @@ class RuleServiceTest {
         Device device = new Device();
         device.setId(deviceId);
         rules.evaluateEventAndState(event(device, DeviceEventType.DOOR_OPENED), new StatusReadingState(50, true, false, true));
-        verifyNoInteractions(configs, openings, alarms);
+        verifyNoInteractions(configs, openings, alarmService);
     }
 
     @Test
@@ -222,18 +232,18 @@ class RuleServiceTest {
                 ]}
                 """);
         Device device = device(tenantId);
-        when(alarms.saveAlarm(any(), any())).thenAnswer(invocation -> {
+        when(alarmService.saveAlarm(any(), any())).thenAnswer(invocation -> {
             var alarm = new Alarm();
             alarm.setId(UUID.randomUUID());
             return alarm;
         });
 
         rules.evaluateEventAndState(event(device, DeviceEventType.LOCKED), new StatusReadingState(25, true, false, true));
-        verifyNoInteractions(alarms);
+        verifyNoInteractions(alarmService);
 
         rules.evaluateEventAndState(event(device, DeviceEventType.LOCKED), new StatusReadingState(20, true, false, true));
         var captured = org.mockito.ArgumentCaptor.forClass(LowBatteryAlarm.class);
-        verify(alarms).send(captured.capture());
+        verify(alarmService).send(captured.capture());
         assertEquals(Severity.MEDIUM, captured.getValue().severity());
     }
 }

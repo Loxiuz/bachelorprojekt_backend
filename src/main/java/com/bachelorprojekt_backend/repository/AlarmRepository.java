@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface AlarmRepository extends JpaRepository<Alarm, UUID> {
-    List<Alarm> findAllByOrderByCreatedAtDesc();
     List<Alarm> findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(UUID tenantId);
     Optional<Alarm> findByIdAndDevice_Door_Tenant_Id(UUID alarmId, UUID tenantId);
 }
