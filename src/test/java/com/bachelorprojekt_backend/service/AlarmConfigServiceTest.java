@@ -13,7 +13,9 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -132,5 +134,70 @@ class AlarmConfigServiceTest {
                 objectMapper.readTree(config.getAlarmConfig())
         );
         verify(configs).save(config);
+    }
+
+    @Test
+    void throwsForInvalidUpdateRequest() {
+        assertThrows(IllegalArgumentException.class, () -> service.updateNotificationType(null));
+        assertThrows(IllegalArgumentException.class, () -> service.updateNotificationType(
+                new UpdateAlarmConfigNotificationTypeRequest("", NotificationType.EMAIL)
+        ));
+        assertThrows(IllegalArgumentException.class, () -> service.updateNotificationType(
+                new UpdateAlarmConfigNotificationTypeRequest("ruleId", null)
+        ));
+    }
+
+    @Test
+    void throwsWhenTenantConfigMissingForNotificationUpdate() {
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+        when(configs.findById(tenantId)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () -> service.updateNotificationType(
+                new UpdateAlarmConfigNotificationTypeRequest("ruleId", NotificationType.EMAIL)
+        ));
+        verify(configs, never()).save(org.mockito.ArgumentMatchers.any(TenantAlarmRuleConfig.class));
+    }
+
+    @Test
+    void throwsWhenAlarmConfigJsonInvalidForNotificationUpdate() {
+        TenantAlarmRuleConfig config = new TenantAlarmRuleConfig();
+        config.setAlarmConfig("{invalid");
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+        when(configs.findById(tenantId)).thenReturn(Optional.of(config));
+
+        assertThrows(IllegalArgumentException.class, () -> service.updateNotificationType(
+                new UpdateAlarmConfigNotificationTypeRequest("ruleId", NotificationType.EMAIL)
+        ));
+        verify(configs, never()).save(org.mockito.ArgumentMatchers.any(TenantAlarmRuleConfig.class));
+    }
+
+    @Test
+    void throwsWhenTargetRuleNotFound() {
+        TenantAlarmRuleConfig config = new TenantAlarmRuleConfig();
+        config.setAlarmConfig("""
+                {"alarms":[{"ruleId":"otherRule","severity":"HIGH","notificationTypes":[]}]}
+                """);
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+        when(configs.findById(tenantId)).thenReturn(Optional.of(config));
+
+        assertThrows(IllegalArgumentException.class, () -> service.updateNotificationType(
+                new UpdateAlarmConfigNotificationTypeRequest("ruleId", NotificationType.EMAIL)
+        ));
+        verify(configs, never()).save(org.mockito.ArgumentMatchers.any(TenantAlarmRuleConfig.class));
+    }
+
+    @Test
+    void throwsWhenNotificationTypesIsNotArray() {
+        TenantAlarmRuleConfig config = new TenantAlarmRuleConfig();
+        config.setAlarmConfig("""
+                {"alarms":[{"ruleId":"ruleId","severity":"HIGH","notificationTypes":{"type":"EMAIL"}}]}
+                """);
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+        when(configs.findById(tenantId)).thenReturn(Optional.of(config));
+
+        assertThrows(IllegalArgumentException.class, () -> service.updateNotificationType(
+                new UpdateAlarmConfigNotificationTypeRequest("ruleId", NotificationType.EMAIL)
+        ));
+        verify(configs, never()).save(org.mockito.ArgumentMatchers.any(TenantAlarmRuleConfig.class));
     }
 }
