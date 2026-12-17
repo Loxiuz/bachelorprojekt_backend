@@ -6,6 +6,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/*
+* TODO: Gør state generel og lade den blive arvet af specifikke enhedstyper, som digital door
+* */
 @Getter
 @Setter
 @NoArgsConstructor

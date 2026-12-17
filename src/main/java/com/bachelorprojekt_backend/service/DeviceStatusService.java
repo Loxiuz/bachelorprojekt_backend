@@ -39,6 +39,10 @@ public class DeviceStatusService {
         this.ruleService = ruleService;
     }
 
+    /*
+    * TODO: Lav metoder med loggiken for hver devicetype i stedet, og have denne blive denne generelle indgang til resten.
+    *  I denne forbindelse skal der nok også ændres i DeviceStatusDTO og tilladte DTO'er der implementerer.
+    * */
     @Transactional
     public void saveDeviceStatus(DeviceStatusDTO deviceStatusDTO, UUID deviceId) {
         Device device = deviceRepository.findByIdForStatusUpdate(deviceId)
