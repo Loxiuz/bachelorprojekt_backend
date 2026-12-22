@@ -2,6 +2,7 @@ package com.bachelorprojekt_backend.controller;
 
 import com.bachelorprojekt_backend.dto.DeviceStatusDTO;
 import com.bachelorprojekt_backend.dto.DigitalDoorStatusDTO;
+import com.bachelorprojekt_backend.dto.EntryPhoneStatusDTO;
 import com.bachelorprojekt_backend.service.DeviceStatusService;
 import com.bachelorprojekt_backend.security.DevicePrincipal;
 import org.junit.jupiter.api.Test;
@@ -46,5 +47,20 @@ class DeviceStatusControllerTest {
         mvc.perform(post("/status").principal(auth).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
+    }
+
+    @Test
+    void acceptsEntryPhoneSnapshot() throws Exception {
+        String body = """
+                {"readAt":"2026-01-01T12:00:00Z",
+                 "batteryLevel":88,"isOnline":true,"signalStrength":67,"status":"IN_CALL"}
+                """;
+
+        mvc.perform(post("/status").principal(auth).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNoContent());
+
+        var saved = org.mockito.ArgumentCaptor.forClass(DeviceStatusDTO.class);
+        verify(service).saveDeviceStatus(saved.capture(), eq(deviceId));
+        assertInstanceOf(EntryPhoneStatusDTO.class, saved.getValue());
     }
 }

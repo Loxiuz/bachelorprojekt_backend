@@ -2,6 +2,7 @@ package com.bachelorprojekt_backend.service;
 
 import com.bachelorprojekt_backend.dto.DeviceStatusDTO;
 import com.bachelorprojekt_backend.dto.DigitalDoorStatusDTO;
+import com.bachelorprojekt_backend.dto.EntryPhoneStatusDTO;
 import com.bachelorprojekt_backend.model.*;
 import com.bachelorprojekt_backend.repository.CurrentStatusReadingRepository;
 import com.bachelorprojekt_backend.repository.DeviceRepository;
@@ -9,6 +10,7 @@ import com.bachelorprojekt_backend.repository.DeviceEventRepository;
 import com.bachelorprojekt_backend.repository.StatusReadingRepository;
 import com.bachelorprojekt_backend.types.DeviceEventType;
 import com.bachelorprojekt_backend.types.DeviceType;
+import com.bachelorprojekt_backend.types.EntryPhoneStatus;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -32,7 +34,7 @@ class DeviceStatusServiceTest {
     private final DeviceStatusService service = new DeviceStatusService(devices, readings, currentStatusReadings, events, rules);
     private final UUID deviceId = UUID.randomUUID();
     private final Instant readAt = Instant.parse("2026-01-01T12:00:00Z");
-    private final DeviceStatusDTO status = new DigitalDoorStatusDTO(readAt, 75, true, false, true);
+    private final DeviceStatusDTO status = new DigitalDoorStatusDTO(readAt, 75, true, true, false);
 
     @Test
     void savesFirstSnapshotAsCurrentWithoutHistory() {
@@ -73,7 +75,7 @@ class DeviceStatusServiceTest {
         UUID currentId = currentReading.getId();
         when(currentStatusReadings.findByDevice(device)).thenReturn(currentReading);
 
-        var second = new DigitalDoorStatusDTO(readAt.plusSeconds(60), 50, false, true, false);
+        var second = new DigitalDoorStatusDTO(readAt.plusSeconds(60), 50, false, false, true);
         var third = new DigitalDoorStatusDTO(readAt.plusSeconds(120), 25, true, true, true);
         service.saveDeviceStatus(second, deviceId);
         service.saveDeviceStatus(third, deviceId);
@@ -171,6 +173,38 @@ class DeviceStatusServiceTest {
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
                 () -> service.saveDeviceStatus(status, deviceId));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verifyNoInteractions(currentStatusReadings, readings, events, rules);
+    }
+
+    @Test
+    void savesEntryPhoneStatusWithoutDoorEvents() {
+        Device device = new Device();
+        device.setDeviceType(DeviceType.ENTRY_PHONE);
+        when(devices.findByIdForStatusUpdate(deviceId)).thenReturn(Optional.of(device));
+
+        service.saveDeviceStatus(new EntryPhoneStatusDTO(readAt, 64, true, 72, EntryPhoneStatus.IN_CALL), deviceId);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(CurrentStatusReading.class);
+        verify(currentStatusReadings).save(saved.capture());
+        assertEquals(64, saved.getValue().getState().getBatteryLevel());
+        assertEquals(72, saved.getValue().getState().getSignalStrength());
+        assertEquals(DeviceType.ENTRY_PHONE, saved.getValue().getState().getDeviceType());
+        assertEquals(EntryPhoneStatus.IN_CALL, saved.getValue().getState().getEntryPhoneStatus());
+        assertNull(saved.getValue().getState().getLocked());
+        assertNull(saved.getValue().getState().getDoorOpen());
+        verifyNoInteractions(events, rules);
+    }
+
+    @Test
+    void rejectsPayloadWhenDtoAndDeviceTypeDoNotMatch() {
+        Device device = new Device();
+        device.setDeviceType(DeviceType.DIGITAL_DOOR);
+        when(devices.findByIdForStatusUpdate(deviceId)).thenReturn(Optional.of(device));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.saveDeviceStatus(new EntryPhoneStatusDTO(readAt, 64, true, 72, EntryPhoneStatus.IDLE), deviceId));
 
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
         verifyNoInteractions(currentStatusReadings, readings, events, rules);

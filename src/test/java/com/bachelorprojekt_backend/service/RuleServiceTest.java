@@ -2,16 +2,22 @@ package com.bachelorprojekt_backend.service;
 
 import com.bachelorprojekt_backend.alarm.HighActivityAlarm;
 import com.bachelorprojekt_backend.alarm.LowBatteryAlarm;
+import com.bachelorprojekt_backend.alarm.LowSignalStrengthAlarm;
 import com.bachelorprojekt_backend.model.*;
+import com.bachelorprojekt_backend.repository.CurrentStatusReadingRepository;
 import com.bachelorprojekt_backend.repository.DeviceEventRepository;
+import com.bachelorprojekt_backend.repository.StatusReadingRepository;
 import com.bachelorprojekt_backend.repository.TenantAlarmRuleConfigRepository;
 import com.bachelorprojekt_backend.rule.HighActivityRule;
 import com.bachelorprojekt_backend.rule.LowBatteryRule;
+import com.bachelorprojekt_backend.rule.LowSignalStrengthRule;
 import com.bachelorprojekt_backend.service.rule_evaluator.HighActivityRuleEvaluator;
 import com.bachelorprojekt_backend.service.rule_evaluator.LowBatteryRuleEvaluator;
+import com.bachelorprojekt_backend.service.rule_evaluator.LowSignalStrengthEvaluator;
 import com.bachelorprojekt_backend.types.RuleType;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.DeviceEventType;
+import com.bachelorprojekt_backend.types.EntryPhoneStatus;
 import com.bachelorprojekt_backend.types.Severity;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -33,6 +39,8 @@ class RuleServiceTest {
             """;
     private final TenantAlarmRuleConfigRepository configs = mock(TenantAlarmRuleConfigRepository.class);
     private final DeviceEventRepository openings = mock(DeviceEventRepository.class);
+    private final StatusReadingRepository readings = mock(StatusReadingRepository.class);
+    private final CurrentStatusReadingRepository currentReadings = mock(CurrentStatusReadingRepository.class);
     private final AlarmService alarmService = mock(AlarmService.class);
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
     private final RuleConfigService ruleConfigs = new RuleConfigService(configs, objectMapper);
@@ -40,7 +48,9 @@ class RuleServiceTest {
     private final AlarmConfigService alarmConfigs = new AlarmConfigService(configs, objectMapper, tenantAccessService);
     private final HighActivityRuleEvaluator highActivityEv = new HighActivityRuleEvaluator(openings, ruleConfigs, alarmConfigs, alarmService);
     private final LowBatteryRuleEvaluator lowBatteryEv = new LowBatteryRuleEvaluator(ruleConfigs, alarmConfigs, alarmService);
-    private final RuleService rules = new RuleService(highActivityEv, lowBatteryEv);
+    private final LowSignalStrengthEvaluator lowSignalEv = new LowSignalStrengthEvaluator(
+            ruleConfigs, alarmConfigs, alarmService, readings, currentReadings);
+    private final RuleService rules = new RuleService(highActivityEv, lowBatteryEv, lowSignalEv);
     private final UUID tenantId = UUID.randomUUID();
     private final UUID deviceId = UUID.randomUUID();
     private final UUID doorId = UUID.randomUUID();
@@ -66,6 +76,10 @@ class RuleServiceTest {
     }
 
     private Device device(UUID tenant) {
+        return device(tenant, DeviceType.DIGITAL_DOOR);
+    }
+
+    private Device device(UUID tenant, DeviceType type) {
         Tenant owner = new Tenant();
         owner.setId(tenant);
         Door door = new Door();
@@ -73,18 +87,33 @@ class RuleServiceTest {
         door.setTenant(owner);
         Device device = new Device();
         device.setId(deviceId);
-        device.setDeviceType(DeviceType.DIGITAL_DOOR);
+        device.setDeviceType(type);
         device.setDoor(door);
         return device;
     }
 
     private DeviceEvent event(Device device, DeviceEventType type) {
+        return event(device, type, now);
+    }
+
+    private DeviceEvent event(Device device, DeviceEventType type, Instant occurredAt) {
         DeviceEvent event = new DeviceEvent();
         event.setId(UUID.randomUUID());
         event.setDevice(device);
         event.setEventType(type);
-        event.setOccurredAt(now);
+        event.setOccurredAt(occurredAt);
         return event;
+    }
+
+    private StatusReading reading(Device device, Instant readAt, Integer signalStrength) {
+        StatusReadingState state = new StatusReadingState();
+        state.setSignalStrength(signalStrength);
+        StatusReading reading = new StatusReading();
+        reading.setId(UUID.randomUUID());
+        reading.setDevice(device);
+        reading.setReadAt(readAt);
+        reading.setState(state);
+        return reading;
     }
 
     @Test
@@ -124,6 +153,25 @@ class RuleServiceTest {
 
         assertEquals(List.of(new LowBatteryRule("valid_low_battery", "Valid low battery", 15)),
                 lowBatteryEv.getRulesConfig(tenantId, DeviceType.DIGITAL_DOOR));
+    }
+
+    @Test
+    void lowSignalConfigUsesSameGenericFilteringAndValidationFlow() {
+        config(tenantId, """
+                {"rules":[
+                  {"ruleId":"wrong_type","name":"Wrong type","ruleType":"LOW_BATTERY","deviceType":"ENTRY_PHONE",
+                   "ruleCondition":{"minimumLevel":20}},
+                  {"ruleId":"wrong_device","name":"Wrong device","ruleType":"LOW_SIGNAL_STRENGTH","deviceType":"DIGITAL_DOOR",
+                   "ruleCondition":{"signalStrengthThreshold":25,"durationMinutes":10}},
+                  {"ruleId":"invalid_threshold","name":"Invalid threshold","ruleType":"LOW_SIGNAL_STRENGTH","deviceType":"ENTRY_PHONE",
+                   "ruleCondition":{"signalStrengthThreshold":0,"durationMinutes":10}},
+                  {"ruleId":"valid_low_signal","name":"Valid low signal","ruleType":"LOW_SIGNAL_STRENGTH","deviceType":"ENTRY_PHONE",
+                   "ruleCondition":{"signalStrengthThreshold":25,"durationMinutes":10}}
+                ]}
+                """);
+
+        assertEquals(List.of(new LowSignalStrengthRule("valid_low_signal", "Valid low signal", 25, 10)),
+                lowSignalEv.getRulesConfig(tenantId, DeviceType.ENTRY_PHONE));
     }
 
     @Test
@@ -246,5 +294,49 @@ class RuleServiceTest {
         var captured = org.mockito.ArgumentCaptor.forClass(LowBatteryAlarm.class);
         verify(alarmService).send(captured.capture());
         assertEquals(Severity.MEDIUM, captured.getValue().severity());
+    }
+
+    @Test
+    void evaluateLowSignalStrengthRule() {
+        config(tenantId, """
+                {"rules":[
+                  {"ruleId":"low_signal_1","name":"Low signal","ruleType":"LOW_SIGNAL_STRENGTH","deviceType":"ENTRY_PHONE",
+                   "ruleCondition":{"signalStrengthThreshold":20,"durationMinutes":5}}
+                ]}
+                """, """
+                {"alarms":[
+                  {"ruleId":"low_signal_1","severity":"MEDIUM","notificationTypes":["EMAIL"]}
+                ]}
+                """);
+        Device device = device(tenantId, DeviceType.ENTRY_PHONE);
+        when(alarmService.saveAlarm(any(), any())).thenAnswer(invocation -> {
+            var alarm = new Alarm();
+            alarm.setId(UUID.randomUUID());
+            return alarm;
+        });
+        CurrentStatusReading previousCurrent = new CurrentStatusReading();
+        previousCurrent.setState(StatusReadingState.fromEntryPhone(64, true, 18, EntryPhoneStatus.IN_CALL));
+        when(currentReadings.findByDevice(device)).thenReturn(previousCurrent);
+        when(readings.existsByDevice_IdAndReadAtAfterAndReadAtLessThanEqualAndState_SignalStrengthGreaterThan(
+                eq(deviceId), any(), any(), eq(20))).thenReturn(false);
+
+        previousCurrent.setReadAt(now.minusSeconds(120));
+        when(readings.findTopByDevice_IdAndReadAtLessThanEqualOrderByReadAtDesc(eq(deviceId), any()))
+                .thenReturn(Optional.empty());
+        rules.evaluateEventAndState(
+                event(device, DeviceEventType.STATUS_CHANGED, now),
+                StatusReadingState.fromEntryPhone(64, true, 21, EntryPhoneStatus.IN_CALL));
+        verifyNoInteractions(alarmService);
+
+        previousCurrent.setReadAt(now.minusSeconds(360));
+        when(readings.findTopByDevice_IdAndReadAtLessThanEqualOrderByReadAtDesc(eq(deviceId), any()))
+                .thenReturn(Optional.of(reading(device, now.minusSeconds(360), 19)));
+        rules.evaluateEventAndState(
+                event(device, DeviceEventType.STATUS_CHANGED, now.plusSeconds(240)),
+                StatusReadingState.fromEntryPhone(64, true, 20, EntryPhoneStatus.IN_CALL));
+        var captured = org.mockito.ArgumentCaptor.forClass(LowSignalStrengthAlarm.class);
+        verify(alarmService).send(captured.capture());
+        assertEquals(Severity.MEDIUM, captured.getValue().severity());
+        assertEquals(20, captured.getValue().signalStrengthThreshold());
     }
 }

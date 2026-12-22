@@ -16,6 +16,7 @@ import com.bachelorprojekt_backend.repository.TenantAlarmRuleConfigRepository;
 import com.bachelorprojekt_backend.repository.StatusReadingRepository;
 import com.bachelorprojekt_backend.service.rule_evaluator.HighActivityRuleEvaluator;
 import com.bachelorprojekt_backend.service.rule_evaluator.LowBatteryRuleEvaluator;
+import com.bachelorprojekt_backend.service.rule_evaluator.LowSignalStrengthEvaluator;
 import com.bachelorprojekt_backend.types.DeviceType;
 import com.bachelorprojekt_backend.types.DeviceEventType;
 import org.jspecify.annotations.NonNull;
@@ -104,7 +105,7 @@ class HighActivityPostgresTest {
     }
 
     private void send(UUID deviceId, long seconds, boolean open) {
-        statuses.saveDeviceStatus(new DigitalDoorStatusDTO(base.plusSeconds(seconds), 75, true, open, true), deviceId);
+        statuses.saveDeviceStatus(new DigitalDoorStatusDTO(base.plusSeconds(seconds), 75, true, true, open), deviceId);
     }
 
     @Test
@@ -153,7 +154,8 @@ class HighActivityPostgresTest {
         AlarmConfigService alarmConfigService = new AlarmConfigService(configs, objectMapper, tenantAccessService);
         RuleService recreatedRules = new RuleService(
                 new HighActivityRuleEvaluator(openings, ruleConfigService, alarmConfigService, alarmService),
-                new LowBatteryRuleEvaluator(ruleConfigService, alarmConfigService, alarmService));
+                new LowBatteryRuleEvaluator(ruleConfigService, alarmConfigService, alarmService),
+                new LowSignalStrengthEvaluator(ruleConfigService, alarmConfigService, alarmService, readings, currentReadings));
         return new DeviceStatusService(
                 devices, readings, currentReadings, openings, recreatedRules);
     }
