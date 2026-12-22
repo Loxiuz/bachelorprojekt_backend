@@ -26,7 +26,27 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
           "ruleCondition": {
             "minimumLevel": 20
           }
+        },
+        {
+          "ruleId": "low_battery_2",
+          "name": "Lavt batteri kritisk",
+          "ruleType": "LOW_BATTERY",
+          "deviceType": "ENTRY_PHONE",
+          "ruleCondition": {
+            "minimumLevel": 15
+          }
+        },
+        {
+          "ruleId": "low_signal_strength_1",
+          "name": "Lav signalstyrke",
+          "ruleType": "LOW_SIGNAL_STRENGTH",
+          "deviceType": "ENTRY_PHONE",
+            "ruleCondition": {
+                "signalStrengthThreshold": 30,
+                "durationMinutes": 2
+            }
         }
+
       ]
     }', '{
       "alarms": [
@@ -38,6 +58,16 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
         {
           "ruleId": "low_battery_1",
           "severity": "HIGH",
+          "notificationTypes": ["EMAIL"]
+        },
+        {
+          "ruleId": "low_battery_2",
+          "severity": "HIGH",
+          "notificationTypes": ["EMAIL"]
+        },
+        {
+          "ruleId": "low_signal_strength_1",
+          "severity": "MEDIUM",
           "notificationTypes": ["EMAIL"]
         }
       ]
@@ -64,6 +94,25 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
          "ruleCondition": {
            "minimumLevel": 10
          }
+       },
+       {
+         "ruleId": "low_battery_2",
+         "name": "Lavt batteri entryphone",
+         "ruleType": "LOW_BATTERY",
+         "deviceType": "ENTRY_PHONE",
+         "ruleCondition": {
+           "minimumLevel": 14
+         }
+       },
+       {
+         "ruleId": "low_signal_strength_1",
+         "name": "Lav signalstyrke aften",
+         "ruleType": "LOW_SIGNAL_STRENGTH",
+         "deviceType": "ENTRY_PHONE",
+         "ruleCondition": {
+           "signalStrengthThreshold":25,
+           "durationMinutes": 2
+         }
        }
      ]
 }', '{
@@ -75,6 +124,16 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
         },
         {
           "ruleId": "low_battery_1",
+          "severity": "MEDIUM",
+          "notificationTypes": ["EMAIL"]
+        },
+        {
+          "ruleId": "low_battery_2",
+          "severity": "HIGH",
+          "notificationTypes": ["EMAIL"]
+        },
+        {
+          "ruleId": "low_signal_strength_1",
           "severity": "MEDIUM",
           "notificationTypes": ["EMAIL"]
         }
@@ -101,6 +160,25 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
          "ruleCondition": {
            "minimumLevel": 30
          }
+       },
+       {
+         "ruleId": "low_battery_2",
+         "name": "Lavt batteri entryphone lager",
+         "ruleType": "LOW_BATTERY",
+         "deviceType": "ENTRY_PHONE",
+         "ruleCondition": {
+           "minimumLevel": 18
+         }
+       },
+       {
+         "ruleId": "low_signal_strength_1",
+         "name": "Lav signalstyrke lager",
+         "ruleType": "LOW_SIGNAL_STRENGTH",
+         "deviceType": "ENTRY_PHONE",
+         "ruleCondition": {
+           "signalStrengthThreshold": 20,
+           "durationMinutes": 2
+         }
        }
      ]}', '{
       "alarms": [
@@ -113,6 +191,16 @@ INSERT INTO tenant_configs (tenant_id, rule_config, alarm_config) VALUES
           "ruleId": "low_battery_1",
           "severity": "MEDIUM",
           "notificationTypes": ["EMAIL"]
+        },
+        {
+          "ruleId": "low_battery_2",
+          "severity": "HIGH",
+          "notificationTypes": ["EMAIL"]
+        },
+        {
+          "ruleId": "low_signal_strength_1",
+          "severity": "MEDIUM",
+          "notificationTypes": ["EMAIL"]
         }
       ]
     }');
@@ -123,7 +211,9 @@ INSERT INTO doors (id, tenant_id, name, location) VALUES
     (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a114'), uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'), 'Storage room', 'Basement'),
     (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a222'), uuid_in('74bc7cc2-c403-4ffb-bad9-ca92950001ff'), 'Simulator door 2', 'Simulator'),
     (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a223'), uuid_in('8814357d-fee0-441f-9ba0-406fa729ebb8'), 'Reception entrance', 'Ground floor'),
-    (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a224'), uuid_in('8814357d-fee0-441f-9ba0-406fa729ebb8'), 'Back entrance', 'Loading area');
+    (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a224'), uuid_in('8814357d-fee0-441f-9ba0-406fa729ebb8'), 'Back entrance', 'Loading area'),
+    (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a225'), uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'), 'Entry phone 5', 'Reception area'),
+    (uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a226'), uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca'), 'Entry phone 6', 'Reception area');
 
 INSERT INTO devices (id, door_id, name, device_type, credential_hash) VALUES
     (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a111'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a111'), 'Simulator device 1', 'DIGITAL_DOOR', 'a839fdae05426a951f397f45dcdf85fe0493304acafc7d6e4f8ada69dc23f9e3'),
@@ -131,7 +221,13 @@ INSERT INTO devices (id, door_id, name, device_type, credential_hash) VALUES
     (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a113'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a113'), 'Main entrance sensor', 'DIGITAL_DOOR', 'c34dfb61a85c92afa181698c2a84e676cdad430b0c6bc7f18d1cbba204ba2104'),
     (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a114'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a114'), 'Storage room sensor', 'DIGITAL_DOOR', '969b4913c5fddcd1ded8af2f28e1fb049f2f3aeb50bb1264f7fe9ee92bd141c1'),
     (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a223'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a223'), 'Reception sensor', 'DIGITAL_DOOR', 'bc63e59ea5a08d8ff41cca4b431a32a019a091c75d3a86781cd9444130f9eb43'),
-    (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a224'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a224'), 'Back entrance sensor', 'DIGITAL_DOOR', '42363e02d0cc15217d919dbcc5321126daa67462df14f5695707619ddfb96419');
+    (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a224'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a224'), 'Back entrance sensor', 'DIGITAL_DOOR', '42363e02d0cc15217d919dbcc5321126daa67462df14f5695707619ddfb96419'),
+    (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a225'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a111'), 'Entry phone 1', 'ENTRY_PHONE', '2300e7ecd43f2fd772d5df0123660ac97def2881d83d697e973da4dba6d02573'),
+    (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a226'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a222'), 'Entry phone 2', 'ENTRY_PHONE', '126eba145ad759ddba57d4f2fd7a6e83401fbe79c00c596ffe74fbfe2a167dc5'),
+    (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a227'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a113'), 'Entry phone 3', 'ENTRY_PHONE', '9c8b802defa366268a2a294f318e13449d8210ca88cfed45583c4d209eeeb641'),
+    (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a228'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a114'), 'Entry phone 4', 'ENTRY_PHONE', 'ebd5910e689f4acc2e7fa1dc28674422f4d0d22693368f6b0d41650d5c3e29ea'),
+    (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a229'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a225'), 'Entry phone 5', 'ENTRY_PHONE', 'e150f4e0e86276689cbabe859c4223865ce629ab1a624f6e9537d682dd627d8d'),
+    (uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a230'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36a226'), 'Entry phone 6', 'ENTRY_PHONE', '9b3530c4e94acb0638159adcd5481624bdea789ca62c841b33aecb19fc2bbaff');
 
 INSERT INTO device_events(id, device_id, event_type, occurred_at) VALUES
     (uuid_in('f06c72ee-56f1-4b6a-9a7a-18b58e36a111'), uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a111'), 'DOOR_OPENED', now()),

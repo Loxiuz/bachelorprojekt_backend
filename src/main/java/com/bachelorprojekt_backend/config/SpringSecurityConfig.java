@@ -68,7 +68,6 @@ public class SpringSecurityConfig {
         http
                 // CORS rules are enforced here before request authorization runs.
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-
                 .csrf(AbstractHttpConfigurer::disable)
                 // All security headers (CSP, X-Frame-Options, etc.) handled by nginx
                 .headers(AbstractHttpConfigurer::disable)

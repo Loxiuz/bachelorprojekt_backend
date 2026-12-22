@@ -86,7 +86,7 @@ class ActivityServiceTest {
         Alarm alarm = alarm("Alpha Unit", "Main entrance", "Ground floor",
                 Instant.parse("2026-01-01T10:00:00Z"), RuleType.HIGH_ACTIVITY, false);
         DeviceEvent event = event("Beta Unit", "Back door", "Floor 1",
-                Instant.parse("2026-01-01T11:00:00Z"), DeviceEventType.DEVICE_ERROR);
+                Instant.parse("2026-01-01T11:00:00Z"), DeviceEventType.DOOR_OPENED);
 
         when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
         when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId)).thenReturn(List.of(alarm));
@@ -94,14 +94,14 @@ class ActivityServiceTest {
 
         List<ActivityListItemResponse> byDevice = service.getActivities("all", "beta");
         List<ActivityListItemResponse> byAddress = service.getActivities("all", "ground");
-        List<ActivityListItemResponse> byEvent = service.getActivities("all", "error");
+        List<ActivityListItemResponse> byEvent = service.getActivities("all", "door_opened");
 
         assertEquals(1, byDevice.size());
         assertEquals("Beta Unit", byDevice.getFirst().deviceName());
         assertEquals(1, byAddress.size());
         assertEquals("Alpha Unit", byAddress.getFirst().deviceName());
         assertEquals(1, byEvent.size());
-        assertEquals("DEVICE_ERROR", byEvent.getFirst().event());
+        assertEquals("DOOR_OPENED", byEvent.getFirst().event());
     }
 
     @Test
