@@ -165,6 +165,8 @@ class RuleServiceTest {
                    "ruleCondition":{"signalStrengthThreshold":25,"durationMinutes":10}},
                   {"ruleId":"invalid_threshold","name":"Invalid threshold","ruleType":"LOW_SIGNAL_STRENGTH","deviceType":"ENTRY_PHONE",
                    "ruleCondition":{"signalStrengthThreshold":0,"durationMinutes":10}},
+                  {"ruleId":"invalid_duration","name":"Invalid duration","ruleType":"LOW_SIGNAL_STRENGTH","deviceType":"ENTRY_PHONE",
+                   "ruleCondition":{"signalStrengthThreshold":25,"durationMinutes":0}},
                   {"ruleId":"valid_low_signal","name":"Valid low signal","ruleType":"LOW_SIGNAL_STRENGTH","deviceType":"ENTRY_PHONE",
                    "ruleCondition":{"signalStrengthThreshold":25,"durationMinutes":10}}
                 ]}
@@ -338,5 +340,67 @@ class RuleServiceTest {
         verify(alarmService).send(captured.capture());
         assertEquals(Severity.MEDIUM, captured.getValue().severity());
         assertEquals(20, captured.getValue().signalStrengthThreshold());
+    }
+
+    @Test
+    void lowSignalStrengthDoesNotTriggerWhenWindowContainsStrongerSignal() {
+        config(tenantId, """
+                {"rules":[
+                  {"ruleId":"low_signal_1","name":"Low signal","ruleType":"LOW_SIGNAL_STRENGTH","deviceType":"ENTRY_PHONE",
+                   "ruleCondition":{"signalStrengthThreshold":20,"durationMinutes":5}}
+                ]}
+                """, """
+                {"alarms":[
+                  {"ruleId":"low_signal_1","severity":"MEDIUM","notificationTypes":["EMAIL"]}
+                ]}
+                """);
+        Device device = device(tenantId, DeviceType.ENTRY_PHONE);
+        CurrentStatusReading previousCurrent = new CurrentStatusReading();
+        previousCurrent.setState(StatusReadingState.fromEntryPhone(64, true, 18, EntryPhoneStatus.IN_CALL));
+        previousCurrent.setReadAt(now.minusSeconds(360));
+        when(currentReadings.findByDevice(device)).thenReturn(previousCurrent);
+        when(readings.findTopByDevice_IdAndReadAtLessThanEqualOrderByReadAtDesc(eq(deviceId), any()))
+                .thenReturn(Optional.of(reading(device, now.minusSeconds(360), 19)));
+        when(readings.existsByDevice_IdAndReadAtAfterAndReadAtLessThanEqualAndState_SignalStrengthGreaterThan(
+                eq(deviceId), any(), any(), eq(20))).thenReturn(true);
+
+        rules.evaluateEventAndState(
+                event(device, DeviceEventType.STATUS_CHANGED, now.plusSeconds(240)),
+                StatusReadingState.fromEntryPhone(64, true, 20, EntryPhoneStatus.IN_CALL));
+
+        verify(alarmService, never()).send(any());
+        verify(alarmService, never()).publishNotificationRequested(any(), any());
+    }
+
+    @Test
+    void lowSignalStrengthTriggersWhenPreviousCurrentReadingIsMissing() {
+        config(tenantId, """
+                {"rules":[
+                  {"ruleId":"low_signal_1","name":"Low signal","ruleType":"LOW_SIGNAL_STRENGTH","deviceType":"ENTRY_PHONE",
+                   "ruleCondition":{"signalStrengthThreshold":20,"durationMinutes":5}}
+                ]}
+                """, """
+                {"alarms":[
+                  {"ruleId":"low_signal_1","severity":"MEDIUM","notificationTypes":["EMAIL"]}
+                ]}
+                """);
+        Device device = device(tenantId, DeviceType.ENTRY_PHONE);
+        when(alarmService.saveAlarm(any(), any())).thenAnswer(invocation -> {
+            var alarm = new Alarm();
+            alarm.setId(UUID.randomUUID());
+            return alarm;
+        });
+        when(currentReadings.findByDevice(device)).thenReturn(null);
+        when(readings.findTopByDevice_IdAndReadAtLessThanEqualOrderByReadAtDesc(eq(deviceId), any()))
+                .thenReturn(Optional.of(reading(device, now.minusSeconds(360), 19)));
+        when(readings.existsByDevice_IdAndReadAtAfterAndReadAtLessThanEqualAndState_SignalStrengthGreaterThan(
+                eq(deviceId), any(), any(), eq(20))).thenReturn(false);
+
+        rules.evaluateEventAndState(
+                event(device, DeviceEventType.STATUS_CHANGED, now.plusSeconds(240)),
+                StatusReadingState.fromEntryPhone(64, true, 20, EntryPhoneStatus.IN_CALL));
+
+        verify(alarmService).send(any(LowSignalStrengthAlarm.class));
+        verify(alarmService).publishNotificationRequested(any(UUID.class), any());
     }
 }
