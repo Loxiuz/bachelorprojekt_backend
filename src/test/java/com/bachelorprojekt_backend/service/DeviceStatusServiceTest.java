@@ -198,6 +198,31 @@ class DeviceStatusServiceTest {
     }
 
     @Test
+    void recordsOnlyEntryPhoneStatusTransitions() {
+        Device device = new Device();
+        device.setDeviceType(DeviceType.ENTRY_PHONE);
+        when(devices.findByIdForStatusUpdate(deviceId)).thenReturn(Optional.of(device));
+
+        service.saveDeviceStatus(new EntryPhoneStatusDTO(readAt, 64, true, 72, EntryPhoneStatus.IDLE), deviceId);
+        var current = org.mockito.ArgumentCaptor.forClass(CurrentStatusReading.class);
+        verify(currentStatusReadings).save(current.capture());
+        when(currentStatusReadings.findByDevice(device)).thenReturn(current.getValue());
+
+        service.saveDeviceStatus(new EntryPhoneStatusDTO(readAt.plusSeconds(1), 64, true, 72, EntryPhoneStatus.IN_CALL), deviceId);
+        service.saveDeviceStatus(new EntryPhoneStatusDTO(readAt.plusSeconds(2), 64, true, 72, EntryPhoneStatus.IN_CALL), deviceId);
+
+        var event = org.mockito.ArgumentCaptor.forClass(DeviceEvent.class);
+        verify(events).save(event.capture());
+        assertSame(device, event.getValue().getDevice());
+        assertEquals(DeviceEventType.STATUS_CHANGED, event.getValue().getEventType());
+        assertEquals(readAt.plusSeconds(1), event.getValue().getOccurredAt());
+        var evaluatedState = org.mockito.ArgumentCaptor.forClass(StatusReadingState.class);
+        verify(rules).evaluateEventAndState(eq(event.getValue()), evaluatedState.capture());
+        assertNotNull(evaluatedState.getValue());
+        assertEquals(EntryPhoneStatus.IN_CALL, evaluatedState.getValue().getEntryPhoneStatus());
+    }
+
+    @Test
     void rejectsPayloadWhenDtoAndDeviceTypeDoNotMatch() {
         Device device = new Device();
         device.setDeviceType(DeviceType.DIGITAL_DOOR);
