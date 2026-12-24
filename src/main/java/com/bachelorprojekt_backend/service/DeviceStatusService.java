@@ -1,5 +1,6 @@
 package com.bachelorprojekt_backend.service;
 
+import com.bachelorprojekt_backend.dto.CurrentStatusResponse;
 import com.bachelorprojekt_backend.dto.DeviceStatusDTO;
 import com.bachelorprojekt_backend.dto.DigitalDoorStatusDTO;
 import com.bachelorprojekt_backend.dto.EntryPhoneStatusDTO;
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.UUID;
+import java.util.*;
 
 @Service
 public class DeviceStatusService {
@@ -29,15 +30,17 @@ public class DeviceStatusService {
     private final CurrentStatusReadingRepository currentStatusReadingRepository;
     private final DeviceEventRepository deviceEventRepository;
     private final RuleService ruleService;
+    private final TenantAccessService tenantAccessService;
 
     public DeviceStatusService(DeviceRepository deviceRepository, StatusReadingRepository statusReadingRepository,
                                CurrentStatusReadingRepository currentStatusReadingRepository,
-                               DeviceEventRepository deviceEventRepository, RuleService ruleService) {
+                               DeviceEventRepository deviceEventRepository, RuleService ruleService, TenantAccessService tenantAccessService) {
         this.deviceRepository = deviceRepository;
         this.statusReadingRepository = statusReadingRepository;
         this.currentStatusReadingRepository = currentStatusReadingRepository;
         this.deviceEventRepository = deviceEventRepository;
         this.ruleService = ruleService;
+        this.tenantAccessService = tenantAccessService;
     }
 
     @Transactional
@@ -141,5 +144,37 @@ public class DeviceStatusService {
         return statusReading;
     }
 
+    public List<CurrentStatusResponse> getAllCurrentStatusesByDoor() {
+        UUID tenantId = tenantAccessService.getCurrentTenantId();
+        List<CurrentStatusReading> currentStatusReadings = currentStatusReadingRepository.findAllByDeviceDoorTenantId(tenantId);
+        Map<UUID, CurrentStatusResponse> responsesByDoor = new LinkedHashMap<>();
 
+        for (CurrentStatusReading reading : currentStatusReadings) {
+            UUID doorId = reading.getDevice().getDoor().getId();
+            UUID deviceId = reading.getDevice().getId();
+            CurrentStatusResponse response = responsesByDoor.computeIfAbsent(doorId, ignored -> new CurrentStatusResponse());
+            response.setDoorId(doorId);
+            switch (reading.getDevice().getDeviceType()) {
+                case DIGITAL_DOOR -> response.setDigitalDoorStatus(deviceId, new DigitalDoorStatusDTO(
+                            reading.getReadAt(),
+                            reading.getState().getBatteryLevel(),
+                            reading.getState().getIsOnline(),
+                            reading.getState().getLocked(),
+                            reading.getState().getDoorOpen()
+                    ));
+                case ENTRY_PHONE -> response.setEntryPhoneStatus(deviceId, new EntryPhoneStatusDTO(
+                            reading.getReadAt(),
+                            reading.getState().getBatteryLevel(),
+                            reading.getState().getIsOnline(),
+                            reading.getState().getSignalStrength(),
+                            reading.getState().getEntryPhoneStatus())
+                    );
+                default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Unsupported device type " + reading.getDevice().getDeviceType());
+            }
+        }
+
+        return new ArrayList<>(responsesByDoor.values());
+    }
 }
+
