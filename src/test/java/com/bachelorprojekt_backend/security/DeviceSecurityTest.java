@@ -77,7 +77,7 @@ class DeviceSecurityTest {
     }
 
     @Test
-    void rejectsMissingInvalidAndRevokedCredentials() throws Exception {
+    void rejectsMissingAndInvalidCredentials() throws Exception {
         mvc.perform(post("/statuses/new").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/statuses/new").header("Authorization", "Bearer invalid")
