@@ -1,5 +1,6 @@
 package com.bachelorprojekt_backend.service;
 
+import com.bachelorprojekt_backend.dto.CurrentStatusResponse;
 import com.bachelorprojekt_backend.dto.DeviceStatusDTO;
 import com.bachelorprojekt_backend.dto.DigitalDoorStatusDTO;
 import com.bachelorprojekt_backend.dto.EntryPhoneStatusDTO;
@@ -31,7 +32,8 @@ class DeviceStatusServiceTest {
     private final CurrentStatusReadingRepository currentStatusReadings = mock(CurrentStatusReadingRepository.class);
     private final DeviceEventRepository events = mock(DeviceEventRepository.class);
     private final RuleService rules = mock(RuleService.class);
-    private final DeviceStatusService service = new DeviceStatusService(devices, readings, currentStatusReadings, events, rules);
+    private final TenantAccessService tenants = mock(TenantAccessService.class);
+    private final DeviceStatusService service = new DeviceStatusService(devices, readings, currentStatusReadings, events, rules, tenants);
     private final UUID deviceId = UUID.randomUUID();
     private final Instant readAt = Instant.parse("2026-01-01T12:00:00Z");
     private final DeviceStatusDTO status = new DigitalDoorStatusDTO(readAt, 75, true, true, false);
@@ -243,5 +245,89 @@ class DeviceStatusServiceTest {
             assertFalse(validator.validate(new DigitalDoorStatusDTO(readAt, 101, true, false, true)).isEmpty());
             assertFalse(validator.validate(new DigitalDoorStatusDTO(null, 0, true, false, null)).isEmpty());
         }
+    }
+
+    @Test
+    void testGetAllCurrentStatusesByDoor(){
+        UUID readingId1 = UUID.randomUUID();
+        UUID readingId2 = UUID.randomUUID();
+        UUID tenantId = UUID.randomUUID();
+        UUID doorId = UUID.randomUUID();
+        UUID digitalDoorDeviceId = UUID.randomUUID();
+        UUID entryPhoneDeviceId = UUID.randomUUID();
+
+        Door door = new Door();
+        door.setId(doorId);
+
+        Device digitalDoorDevice = new Device();
+        digitalDoorDevice.setId(digitalDoorDeviceId);
+        digitalDoorDevice.setDoor(door);
+        digitalDoorDevice.setDeviceType(DeviceType.DIGITAL_DOOR);
+
+        Device entryPhoneDevice = new Device();
+        entryPhoneDevice.setId(entryPhoneDeviceId);
+        entryPhoneDevice.setDoor(door);
+        entryPhoneDevice.setDeviceType(DeviceType.ENTRY_PHONE);
+
+        CurrentStatusReading currStatRead1 = new CurrentStatusReading();
+        currStatRead1.setId(readingId1);
+        currStatRead1.setDevice(digitalDoorDevice);
+        currStatRead1.setReadAt(readAt);
+        currStatRead1.setState(StatusReadingState.fromDigitalDoor(88, true, false, true));
+
+        CurrentStatusReading currStatRead2 = new CurrentStatusReading();
+        currStatRead2.setId(readingId2);
+        currStatRead2.setDevice(entryPhoneDevice);
+        currStatRead2.setReadAt(readAt.plusSeconds(15));
+        currStatRead2.setState(StatusReadingState.fromEntryPhone(62, true, 71, EntryPhoneStatus.IN_CALL));
+
+        List<CurrentStatusReading> currStatReads = List.of(
+                currStatRead1,
+                currStatRead2
+        );
+
+        when(tenants.getCurrentTenantId()).thenReturn(tenantId);
+        when(currentStatusReadings.findAllByDeviceDoorTenantId(tenantId)).thenReturn(currStatReads);
+
+        List<CurrentStatusResponse> responses = service.getAllCurrentStatusesByDoor();
+
+        assertEquals(1, responses.size());
+        CurrentStatusResponse response = responses.getFirst();
+        assertEquals(doorId, response.getDoorId());
+        assertEquals(digitalDoorDeviceId, response.getDigitalDoorStatus().deviceId());
+        assertEquals(new DigitalDoorStatusDTO(readAt, 88, true, true, false),
+                response.getDigitalDoorStatus().deviceStatus());
+        assertEquals(entryPhoneDeviceId, response.getEntryPhoneStatus().deviceId());
+        assertEquals(new EntryPhoneStatusDTO(readAt.plusSeconds(15), 62, true, 71, EntryPhoneStatus.IN_CALL),
+                response.getEntryPhoneStatus().deviceStatus());
+        verify(tenants).getCurrentTenantId();
+        verify(currentStatusReadings).findAllByDeviceDoorTenantId(tenantId);
+    }
+
+    @Test
+    void getAllCurrentStatusesByDoorRejectsUnsupportedDeviceType() {
+        UUID tenantId = UUID.randomUUID();
+        UUID doorId = UUID.randomUUID();
+
+        Door door = new Door();
+        door.setId(doorId);
+
+        Device lockDevice = new Device();
+        lockDevice.setId(UUID.randomUUID());
+        lockDevice.setDoor(door);
+        lockDevice.setDeviceType(DeviceType.LOCK);
+
+        CurrentStatusReading reading = new CurrentStatusReading();
+        reading.setId(UUID.randomUUID());
+        reading.setDevice(lockDevice);
+        reading.setReadAt(readAt);
+        reading.setState(StatusReadingState.fromDigitalDoor(90, true, false, true));
+
+        when(tenants.getCurrentTenantId()).thenReturn(tenantId);
+        when(currentStatusReadings.findAllByDeviceDoorTenantId(tenantId)).thenReturn(List.of(reading));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, service::getAllCurrentStatusesByDoor);
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertTrue(error.getReason().contains("Unsupported device type"));
     }
 }

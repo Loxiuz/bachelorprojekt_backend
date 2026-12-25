@@ -8,6 +8,6 @@ public final class DeviceStatusRequest {
 
     public static boolean matches(HttpServletRequest request) {
         return "POST".equals(request.getMethod())
-                && request.getRequestURI().equals(request.getContextPath() + "/status");
+                && request.getRequestURI().equals(request.getContextPath() + "/statuses/new");
     }
 }

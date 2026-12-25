@@ -32,7 +32,7 @@ class DeviceStatusControllerTest {
                  "batteryLevel":75,"locked":true,"doorOpen":false,"isOnline":true}
                 """;
 
-        mvc.perform(post("/status").principal(auth).contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/statuses/new").principal(auth).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNoContent());
 
         var saved = org.mockito.ArgumentCaptor.forClass(DeviceStatusDTO.class);
@@ -44,7 +44,7 @@ class DeviceStatusControllerTest {
 
     @Test
     void rejectsIncompleteSnapshot() throws Exception {
-        mvc.perform(post("/status").principal(auth).contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc.perform(post("/statuses/new").principal(auth).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }
@@ -56,7 +56,7 @@ class DeviceStatusControllerTest {
                  "batteryLevel":88,"isOnline":true,"signalStrength":67,"status":"IN_CALL"}
                 """;
 
-        mvc.perform(post("/status").principal(auth).contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/statuses/new").principal(auth).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNoContent());
 
         var saved = org.mockito.ArgumentCaptor.forClass(DeviceStatusDTO.class);
