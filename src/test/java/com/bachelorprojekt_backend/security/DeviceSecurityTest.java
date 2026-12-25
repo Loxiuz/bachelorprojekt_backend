@@ -70,7 +70,7 @@ class DeviceSecurityTest {
         String spoofedBody = BODY.replace("{", "{\"deviceId\":\"" + UUID.randomUUID()
                 + "\",\"tenantId\":\"" + UUID.randomUUID() + "\",");
 
-        mvc.perform(post("/status").header("Authorization", "Bearer " + TOKEN)
+        mvc.perform(post("/statuses/new").header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON).content(spoofedBody))
                 .andExpect(status().isNoContent());
         verify(service).saveDeviceStatus(any(), eq(id));
@@ -78,15 +78,15 @@ class DeviceSecurityTest {
 
     @Test
     void rejectsMissingInvalidAndRevokedCredentials() throws Exception {
-        mvc.perform(post("/status").contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mvc.perform(post("/statuses/new").contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/status").header("Authorization", "Bearer invalid")
+        mvc.perform(post("/statuses/new").header("Authorization", "Bearer invalid")
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/status").cookie(new jakarta.servlet.http.Cookie("accessToken", "user-token"))
+        mvc.perform(post("/statuses/new").cookie(new jakarta.servlet.http.Cookie("accessToken", "user-token"))
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/status").header("Authorization", "Bearer " + TOKEN)
+        mvc.perform(post("/statuses/new").header("Authorization", "Bearer " + TOKEN)
                         .contentType(MediaType.APPLICATION_JSON).content(BODY))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(service);

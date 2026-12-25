@@ -157,7 +157,7 @@ class HighActivityPostgresTest {
                 new LowBatteryRuleEvaluator(ruleConfigService, alarmConfigService, alarmService),
                 new LowSignalStrengthEvaluator(ruleConfigService, alarmConfigService, alarmService, readings, currentReadings));
         return new DeviceStatusService(
-                devices, readings, currentReadings, openings, recreatedRules);
+                devices, readings, currentReadings, openings, recreatedRules, tenantAccessService);
     }
 
     @Test

@@ -31,7 +31,8 @@ class DeviceStatusServiceTest {
     private final CurrentStatusReadingRepository currentStatusReadings = mock(CurrentStatusReadingRepository.class);
     private final DeviceEventRepository events = mock(DeviceEventRepository.class);
     private final RuleService rules = mock(RuleService.class);
-    private final DeviceStatusService service = new DeviceStatusService(devices, readings, currentStatusReadings, events, rules);
+    private final TenantAccessService tenants = mock(TenantAccessService.class);
+    private final DeviceStatusService service = new DeviceStatusService(devices, readings, currentStatusReadings, events, rules, tenants);
     private final UUID deviceId = UUID.randomUUID();
     private final Instant readAt = Instant.parse("2026-01-01T12:00:00Z");
     private final DeviceStatusDTO status = new DigitalDoorStatusDTO(readAt, 75, true, true, false);
