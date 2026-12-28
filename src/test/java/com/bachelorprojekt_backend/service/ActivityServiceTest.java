@@ -42,7 +42,7 @@ class ActivityServiceTest {
         when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId)).thenReturn(List.of(alarm));
         when(eventRepository.findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(tenantId)).thenReturn(List.of(event));
 
-        List<ActivityListItemResponse> response = service.getActivities("all", null);
+        List<ActivityListItemResponse> response = service.getActivities("all", null, 0, 50);
 
         assertEquals(2, response.size());
         assertEquals("EVENT", response.get(0).category());
@@ -59,7 +59,7 @@ class ActivityServiceTest {
         when(eventRepository.findAllByEventTypeAndDevice_Door_Tenant_IdOrderByOccurredAtDesc(DeviceEventType.DOOR_OPENED, tenantId))
                 .thenReturn(List.of(opened));
 
-        List<ActivityListItemResponse> response = service.getActivities("openings", null);
+        List<ActivityListItemResponse> response = service.getActivities("openings", null, 0, 50);
 
         assertEquals(1, response.size());
         assertEquals("EVENT", response.getFirst().category());
@@ -73,7 +73,7 @@ class ActivityServiceTest {
         when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
         when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId)).thenReturn(List.of(alarm));
 
-        List<ActivityListItemResponse> response = service.getActivities("overvågning", null);
+        List<ActivityListItemResponse> response = service.getActivities("overvågning", null, 0, 50);
 
         assertEquals(1, response.size());
         assertEquals("ALARM", response.getFirst().category());
@@ -92,9 +92,9 @@ class ActivityServiceTest {
         when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId)).thenReturn(List.of(alarm));
         when(eventRepository.findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(tenantId)).thenReturn(List.of(event));
 
-        List<ActivityListItemResponse> byDevice = service.getActivities("all", "beta");
-        List<ActivityListItemResponse> byAddress = service.getActivities("all", "ground");
-        List<ActivityListItemResponse> byEvent = service.getActivities("all", "door_opened");
+        List<ActivityListItemResponse> byDevice = service.getActivities("all", "beta", 0, 50);
+        List<ActivityListItemResponse> byAddress = service.getActivities("all", "ground", 0, 50);
+        List<ActivityListItemResponse> byEvent = service.getActivities("all", "door_opened", 0, 50);
 
         assertEquals(1, byDevice.size());
         assertEquals("Beta Unit", byDevice.getFirst().deviceName());
@@ -108,8 +108,42 @@ class ActivityServiceTest {
     void invalidTabReturnsBadRequest() {
         when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
         ResponseStatusException error =
-                assertThrows(ResponseStatusException.class, () -> service.getActivities("unknown", null));
+                assertThrows(ResponseStatusException.class, () -> service.getActivities("unknown", null, 0, 50));
         assertEquals(400, error.getStatusCode().value());
+    }
+
+    @Test
+    void paginationReturnsOnlyRequestedPage() {
+        Alarm first = alarm("Alpha Unit", "Main entrance", "Ground floor",
+                Instant.parse("2026-01-01T10:00:00Z"), RuleType.HIGH_ACTIVITY, false);
+        Alarm second = alarm("Beta Unit", "Back door", "Floor 1",
+                Instant.parse("2026-01-01T09:00:00Z"), RuleType.HIGH_ACTIVITY, false);
+        Alarm third = alarm("Gamma Unit", "Side door", "Floor 2",
+                Instant.parse("2026-01-01T08:00:00Z"), RuleType.HIGH_ACTIVITY, false);
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId))
+                .thenReturn(List.of(first, second, third));
+
+        List<ActivityListItemResponse> response = service.getActivities("alarms", null, 1, 2);
+
+        assertEquals(1, response.size());
+        assertEquals("Gamma Unit", response.getFirst().deviceName());
+    }
+
+    @Test
+    void invalidPaginationReturnsBadRequest() {
+        when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
+
+        ResponseStatusException invalidPage =
+                assertThrows(ResponseStatusException.class, () -> service.getActivities("all", null, -1, 10));
+        ResponseStatusException invalidSize =
+                assertThrows(ResponseStatusException.class, () -> service.getActivities("all", null, 0, 0));
+        ResponseStatusException tooLargeSize =
+                assertThrows(ResponseStatusException.class, () -> service.getActivities("all", null, 0, 201));
+
+        assertEquals(400, invalidPage.getStatusCode().value());
+        assertEquals(400, invalidSize.getStatusCode().value());
+        assertEquals(400, tooLargeSize.getStatusCode().value());
     }
 
     private Alarm alarm(String deviceName, String doorName, String doorLocation, Instant createdAt,

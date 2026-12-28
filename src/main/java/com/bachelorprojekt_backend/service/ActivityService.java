@@ -9,6 +9,7 @@ import com.bachelorprojekt_backend.repository.DeviceEventRepository;
 import com.bachelorprojekt_backend.types.ActivityTab;
 import com.bachelorprojekt_backend.types.DeviceEventType;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -16,8 +17,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
+
 @Service
 public class ActivityService {
+    private static final int MAX_PAGE_SIZE = 200;
     private final AlarmRepository alarmRepository;
     private final DeviceEventRepository deviceEventRepository;
     private final DoorAddressFormatter doorAddressFormatter;
@@ -33,9 +37,10 @@ public class ActivityService {
         this.tenantAccessService = tenantAccessService;
     }
 
-    public List<ActivityListItemResponse> getActivities(String tab, String query) {
+    public List<ActivityListItemResponse> getActivities(String tab, String query, int page, int size) {
         ActivityTab activityTab = ActivityTab.from(tab);
         String normalizedQuery = normalize(query);
+        validatePagination(page, size);
         UUID tenantId = tenantAccessService.getCurrentTenantId();
 
         List<ActivityListItemResponse> items = switch (activityTab) {
@@ -45,10 +50,12 @@ public class ActivityService {
             case OPENINGS -> openingItems(tenantId);
         };
 
-        return items.stream()
+        List<ActivityListItemResponse> filteredItems = items.stream()
                 .filter(item -> matches(item, normalizedQuery))
                 .sorted(Comparator.comparing(ActivityListItemResponse::when).reversed())
                 .toList();
+
+        return paginate(filteredItems, page, size);
     }
 
     private List<ActivityListItemResponse> allItems(UUID tenantId) {
@@ -139,5 +146,26 @@ public class ActivityService {
         }
         String trimmed = query.trim().toLowerCase(Locale.ROOT);
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private List<ActivityListItemResponse> paginate(List<ActivityListItemResponse> items, int page, int size) {
+        int fromIndex = page * size;
+        if (fromIndex >= items.size()) {
+            return List.of();
+        }
+        int toIndex = Math.min(fromIndex + size, items.size());
+        return items.subList(fromIndex, toIndex);
+    }
+
+    private void validatePagination(int page, int size) {
+        if (page < 0) {
+            throw new ResponseStatusException(BAD_REQUEST, "Page must be greater than or equal to 0");
+        }
+        if (size <= 0) {
+            throw new ResponseStatusException(BAD_REQUEST, "Size must be greater than 0");
+        }
+        if (size > MAX_PAGE_SIZE) {
+            throw new ResponseStatusException(BAD_REQUEST, "Size must be less than or equal to " + MAX_PAGE_SIZE);
+        }
     }
 }
