@@ -25,7 +25,7 @@ class ActivityControllerTest {
     void returnsFilteredActivityList() throws Exception {
         UUID id = UUID.fromString("11111111-1111-1111-1111-111111111111");
         UUID deviceId = UUID.fromString("22222222-2222-2222-2222-222222222222");
-        when(service.getActivities("events", "opened")).thenReturn(List.of(
+        when(service.getActivities("events", "opened", 0, 50)).thenReturn(List.of(
                 new ActivityListItemResponse(
                         id,
                         "EVENT",
@@ -45,17 +45,31 @@ class ActivityControllerTest {
                 .andExpect(jsonPath("$[0].deviceId").value(deviceId.toString()))
                 .andExpect(jsonPath("$[0].event").value("DOOR_OPENED"));
 
-        verify(service).getActivities("events", "opened");
+        verify(service).getActivities("events", "opened", 0, 50);
     }
 
     @Test
     void usesDefaultTabAll() throws Exception {
-        when(service.getActivities("all", null)).thenReturn(List.of());
+        when(service.getActivities("all", null, 0, 50)).thenReturn(List.of());
 
         mvc.perform(get("/activities"))
                 .andExpect(status().isOk());
 
-        verify(service).getActivities("all", null);
+        verify(service).getActivities("all", null, 0, 50);
+    }
+
+    @Test
+    void forwardsPaginationParameters() throws Exception {
+        when(service.getActivities("alarms", "door", 2, 25)).thenReturn(List.of());
+
+        mvc.perform(get("/activities")
+                        .param("tab", "alarms")
+                        .param("q", "door")
+                        .param("page", "2")
+                        .param("size", "25"))
+                .andExpect(status().isOk());
+
+        verify(service).getActivities("alarms", "door", 2, 25);
     }
 }
 

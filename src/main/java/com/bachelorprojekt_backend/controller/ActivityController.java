@@ -24,9 +24,11 @@ public class ActivityController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TENANT_USER', 'TENANT_ADMIN')")
     public ResponseEntity<List<ActivityListItemResponse>> getActivities(
             @RequestParam(required = false, defaultValue = "all") String tab,
-            @RequestParam(required = false) String q
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @RequestParam(required = false, defaultValue = "50") int size
     ) {
-        return ResponseEntity.ok(activityService.getActivities(tab, q));
+        return ResponseEntity.ok(activityService.getActivities(tab, q, page, size));
     }
 }
 
