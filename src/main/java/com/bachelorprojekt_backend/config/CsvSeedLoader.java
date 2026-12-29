@@ -1,9 +1,9 @@
 package com.bachelorprojekt_backend.config;
 
+import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
 import org.postgresql.PGConnection;
 import org.postgresql.copy.CopyManager;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -23,10 +23,10 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 
+@Slf4j
 @Component
 @ConditionalOnProperty(name = "app.seed.csv.enabled", havingValue = "true", matchIfMissing = true)
 public class CsvSeedLoader implements ApplicationRunner {
-    private static final Logger log = LoggerFactory.getLogger(CsvSeedLoader.class);
     private static final List<CopySeedSpec> COPY_SEEDS = List.of(
             new CopySeedSpec(
                     "device_events",
@@ -58,7 +58,7 @@ public class CsvSeedLoader implements ApplicationRunner {
     }
 
     @Override
-    public void run(ApplicationArguments args) {
+    public void run(@NonNull ApplicationArguments args) {
         for (CopySeedSpec spec : COPY_SEEDS) {
             copyFromCsv(spec);
         }
@@ -93,7 +93,12 @@ public class CsvSeedLoader implements ApplicationRunner {
     }
 
     private boolean tableHasRows(String table) {
-        Boolean hasRows = jdbcTemplate.queryForObject("SELECT EXISTS (SELECT 1 FROM " + table + " LIMIT 1)", Boolean.class);
+        String sql = switch (table) {
+            case "device_events" -> "SELECT EXISTS (SELECT 1 FROM device_events)";
+            case "alarms" -> "SELECT EXISTS (SELECT 1 FROM alarms)";
+            default -> throw new IllegalArgumentException("Unsupported seed table: " + table);
+        };
+        Boolean hasRows = jdbcTemplate.queryForObject(sql, Boolean.class);
         return Boolean.TRUE.equals(hasRows);
     }
 
