@@ -11,6 +11,7 @@ import com.bachelorprojekt_backend.types.DeviceEventType;
 import com.bachelorprojekt_backend.types.RuleType;
 import com.bachelorprojekt_backend.types.Severity;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -19,6 +20,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,16 +42,18 @@ class ActivityServiceTest {
                 Instant.parse("2026-01-01T11:00:00Z"), DeviceEventType.DOOR_OPENED);
 
         when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
-        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId)).thenReturn(List.of(alarm));
-        when(eventRepository.findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(tenantId)).thenReturn(List.of(event));
+        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(eq(tenantId), any(Pageable.class)))
+                .thenReturn(List.of(alarm));
+        when(eventRepository.findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(eq(tenantId), any(Pageable.class)))
+                .thenReturn(List.of(event));
 
         List<ActivityListItemResponse> response = service.getActivities("all", null, 0, 50);
 
         assertEquals(2, response.size());
         assertEquals("EVENT", response.get(0).category());
         assertEquals("ALARM", response.get(1).category());
-        verify(alarmRepository).findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId);
-        verify(eventRepository).findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(tenantId);
+        verify(alarmRepository).findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(eq(tenantId), any(Pageable.class));
+        verify(eventRepository).findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(eq(tenantId), any(Pageable.class));
     }
 
     @Test
@@ -56,7 +61,8 @@ class ActivityServiceTest {
         DeviceEvent opened = event("Event device", "Back door", "Floor 1",
                 Instant.parse("2026-01-01T11:00:00Z"), DeviceEventType.DOOR_OPENED);
         when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
-        when(eventRepository.findAllByEventTypeAndDevice_Door_Tenant_IdOrderByOccurredAtDesc(DeviceEventType.DOOR_OPENED, tenantId))
+        when(eventRepository.findAllByEventTypeAndDevice_Door_Tenant_IdOrderByOccurredAtDesc(
+                eq(DeviceEventType.DOOR_OPENED), eq(tenantId), any(Pageable.class)))
                 .thenReturn(List.of(opened));
 
         List<ActivityListItemResponse> response = service.getActivities("openings", null, 0, 50);
@@ -71,7 +77,8 @@ class ActivityServiceTest {
         Alarm alarm = alarm("Alarm device", "Main entrance", "Ground floor",
                 Instant.parse("2026-01-01T10:00:00Z"), RuleType.LOW_BATTERY, true);
         when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
-        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId)).thenReturn(List.of(alarm));
+        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(eq(tenantId), any(Pageable.class)))
+                .thenReturn(List.of(alarm));
 
         List<ActivityListItemResponse> response = service.getActivities("overvågning", null, 0, 50);
 
@@ -89,8 +96,10 @@ class ActivityServiceTest {
                 Instant.parse("2026-01-01T11:00:00Z"), DeviceEventType.DOOR_OPENED);
 
         when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
-        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId)).thenReturn(List.of(alarm));
-        when(eventRepository.findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(tenantId)).thenReturn(List.of(event));
+        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(eq(tenantId), any(Pageable.class)))
+                .thenReturn(List.of(alarm));
+        when(eventRepository.findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(eq(tenantId), any(Pageable.class)))
+                .thenReturn(List.of(event));
 
         List<ActivityListItemResponse> byDevice = service.getActivities("all", "beta", 0, 50);
         List<ActivityListItemResponse> byAddress = service.getActivities("all", "ground", 0, 50);
@@ -120,9 +129,18 @@ class ActivityServiceTest {
                 Instant.parse("2026-01-01T09:00:00Z"), RuleType.HIGH_ACTIVITY, false);
         Alarm third = alarm("Gamma Unit", "Side door", "Floor 2",
                 Instant.parse("2026-01-01T08:00:00Z"), RuleType.HIGH_ACTIVITY, false);
+        List<Alarm> alarms = List.of(first, second, third);
         when(tenantAccessService.getCurrentTenantId()).thenReturn(tenantId);
-        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId))
-                .thenReturn(List.of(first, second, third));
+        when(alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(eq(tenantId), any(Pageable.class)))
+                .thenAnswer(invocation -> {
+                    Pageable pageable = invocation.getArgument(1);
+                    int fromIndex = (int) pageable.getOffset();
+                    int toIndex = Math.min(fromIndex + pageable.getPageSize(), alarms.size());
+                    if (fromIndex >= alarms.size()) {
+                        return List.of();
+                    }
+                    return alarms.subList(fromIndex, toIndex);
+                });
 
         List<ActivityListItemResponse> response = service.getActivities("alarms", null, 1, 2);
 

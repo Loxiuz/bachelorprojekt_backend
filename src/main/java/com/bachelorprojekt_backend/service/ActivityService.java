@@ -8,6 +8,8 @@ import com.bachelorprojekt_backend.repository.AlarmRepository;
 import com.bachelorprojekt_backend.repository.DeviceEventRepository;
 import com.bachelorprojekt_backend.types.ActivityTab;
 import com.bachelorprojekt_backend.types.DeviceEventType;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -43,11 +45,20 @@ public class ActivityService {
         validatePagination(page, size);
         UUID tenantId = tenantAccessService.getCurrentTenantId();
 
+        if (normalizedQuery == null) {
+            return switch (activityTab) {
+                case ALL -> allItems(tenantId, page, size);
+                case EVENTS -> eventItems(tenantId, PageRequest.of(page, size));
+                case ALARMS -> alarmItems(tenantId, PageRequest.of(page, size));
+                case OPENINGS -> openingItems(tenantId, PageRequest.of(page, size));
+            };
+        }
+
         List<ActivityListItemResponse> items = switch (activityTab) {
-            case ALL -> allItems(tenantId);
-            case EVENTS -> eventItems(tenantId);
-            case ALARMS -> alarmItems(tenantId);
-            case OPENINGS -> openingItems(tenantId);
+            case ALL -> allItems(tenantId, Pageable.unpaged());
+            case EVENTS -> eventItems(tenantId, Pageable.unpaged());
+            case ALARMS -> alarmItems(tenantId, Pageable.unpaged());
+            case OPENINGS -> openingItems(tenantId, Pageable.unpaged());
         };
 
         List<ActivityListItemResponse> filteredItems = items.stream()
@@ -58,28 +69,42 @@ public class ActivityService {
         return paginate(filteredItems, page, size);
     }
 
-    private List<ActivityListItemResponse> allItems(UUID tenantId) {
+    private List<ActivityListItemResponse> allItems(UUID tenantId, Pageable pageable) {
         List<ActivityListItemResponse> items = new ArrayList<>();
-        items.addAll(alarmItems(tenantId));
-        items.addAll(eventItems(tenantId));
+        items.addAll(alarmItems(tenantId, pageable));
+        items.addAll(eventItems(tenantId, pageable));
         return items;
     }
 
-    private List<ActivityListItemResponse> alarmItems(UUID tenantId) {
-        return alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId).stream()
+    private List<ActivityListItemResponse> allItems(UUID tenantId, int page, int size) {
+        int fetchSize = (int) Math.min((long) (page + 1) * size, Integer.MAX_VALUE);
+        Pageable fetchPage = PageRequest.of(0, fetchSize);
+
+        List<ActivityListItemResponse> items = new ArrayList<>();
+        items.addAll(alarmItems(tenantId, fetchPage));
+        items.addAll(eventItems(tenantId, fetchPage));
+
+        List<ActivityListItemResponse> sortedItems = items.stream()
+                .sorted(Comparator.comparing(ActivityListItemResponse::when).reversed())
+                .toList();
+        return paginate(sortedItems, page, size);
+    }
+
+    private List<ActivityListItemResponse> alarmItems(UUID tenantId, Pageable pageable) {
+        return alarmRepository.findAllByDevice_Door_Tenant_IdOrderByCreatedAtDesc(tenantId, pageable).stream()
                 .map(this::toAlarmResponse)
                 .toList();
     }
 
-    private List<ActivityListItemResponse> eventItems(UUID tenantId) {
-        return deviceEventRepository.findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(tenantId).stream()
+    private List<ActivityListItemResponse> eventItems(UUID tenantId, Pageable pageable) {
+        return deviceEventRepository.findAllByDevice_Door_Tenant_IdOrderByOccurredAtDesc(tenantId, pageable).stream()
                 .map(this::toEventResponse)
                 .toList();
     }
 
-    private List<ActivityListItemResponse> openingItems(UUID tenantId) {
+    private List<ActivityListItemResponse> openingItems(UUID tenantId, Pageable pageable) {
         return deviceEventRepository.findAllByEventTypeAndDevice_Door_Tenant_IdOrderByOccurredAtDesc(
-                        DeviceEventType.DOOR_OPENED, tenantId).stream()
+                        DeviceEventType.DOOR_OPENED, tenantId, pageable).stream()
                 .map(this::toEventResponse)
                 .toList();
     }
