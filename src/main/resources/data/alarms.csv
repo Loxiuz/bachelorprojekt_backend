@@ -1,0 +1,2 @@
+id,device_id,device_event_id,created_at,type,severity,acknowledged
+a06c72ee-56f1-4b6a-9a7a-18b58e36a111,d06c72ee-56f1-4b6a-9a7a-18b58e36a111,f06c72ee-56f1-4b6a-9a7a-18b58e36a111,2026-01-01T10:01:00Z,DOOR_OPEN_TOO_LONG,MEDIUM,false

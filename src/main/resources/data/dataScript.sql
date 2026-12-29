@@ -379,10 +379,6 @@ INSERT INTO devices (id, door_id, name, device_type, credential_hash) VALUES
     (uuid_in('ecda4f99-584c-4af7-bf84-0bd8d24fe3f1'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36003a'), 'Entry phone 29', 'ENTRY_PHONE', '1c2aa23488e57b5af1d0a06919ed1c2c27793502fe13def5ac35840e2b8a04f4'),
     (uuid_in('e40ded1b-a485-47c0-a109-56b067bf0d09'), uuid_in('c06c72ee-56f1-4b6a-9a7a-18b58e36003c'), 'Entry phone 30', 'ENTRY_PHONE', '8d95c113ad7f6ea84706b57b1312f0de90a297d3390e07928130de92863df5cd');
 
-INSERT INTO device_events(id, device_id, event_type, occurred_at) VALUES
-    (uuid_in('f06c72ee-56f1-4b6a-9a7a-18b58e36a111'), uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a111'), 'DOOR_OPENED', now()),
-    (uuid_in('f06c72ee-56f1-4b6a-9a7a-18b58e36a222'), uuid_in('d06c72ee-56f1-4b6a-9a7a-18b58e36a222'), 'DOOR_OPENED', now());
-
 INSERT INTO users (id, username, email, password, role_id, tenant_id) VALUES
     (uuid_in('cf42006d-eb56-42d8-a959-c171af9be80e'), 'admin', 'admin@tenant1.local', '$2a$12$UjaMRw0tknm8BeXbD8MVp.g42jcWFKYy3L0dQdds3BIf4zlnR2Dvm', 1, uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca')),
     (uuid_in('8b5e291c-0e68-4038-81f2-b82963608d62'), 'tenant1user1', 'tenant1user1@tenant1.local', '$2a$10$CrmFBq5eb6mx2YUTaVtvTeHXEJywoud8z0LC0gWwM9sF./izVqZCK', 2, uuid_in('24917aa9-db47-45aa-ba24-44f0ee2f6eca')),
